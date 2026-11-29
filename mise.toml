@@ -1,0 +1,30 @@
+[tools]
+python = "3.14.10"
+uv = "0.12.14"
+
+[env]
+UV_PYTHON_DOWNLOADS = "never"
+UV_PYTHON_PREFERENCE = "only-system"
+
+[tasks.setup]
+run = ["uv sync --locked", "git config core.hooksPath .githooks"]
+
+[tasks.test]
+description = "pytest"
+run = "uv run --locked pytest"
+
+[tasks.check]
+description = "lint and type check by ruff, pyrefly"
+run = [
+  "uv run --locked ruff check",
+  "uv run --locked ruff format --check",
+  "uv run --locked pyrefly check",
+]
+
+[tasks.format]
+description = "check and format by ruff"
+run = ["uv run --locked ruff check --fix", "uv run --locked ruff format"]
+
+[tasks.dead]
+description = "find dead code by vulture"
+run = "uv run --locked vulture"

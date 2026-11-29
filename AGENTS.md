@@ -1,31 +1,24 @@
-<!--VITE PLUS START-->
+# Clef
 
-# Using Vite+, the Unified Toolchain for the Web
+도구 버전은 `mise.toml`, Python 패키지 버전은 `pyproject.toml`과 `uv.lock`에 고정한다. 전역 설치에 기대지 않는다. 의존성은 `mise exec -- uv add <이름>==<버전>`으로만 바꾼다.
 
-This project is using Vite+, a unified toolchain built on top of Vite, Rolldown, Vitest, tsdown, Oxlint, Oxfmt, and Vite Task. Vite+ wraps runtime management, package management, and frontend tooling in a single global CLI called `vp`. Vite+ is distinct from Vite, and it invokes Vite through `vp dev` and `vp build`. Run `vp help` to print a list of commands and `vp <command> --help` for information about a specific command.
+```sh
+mise install       # Python 3.14와 uv
+mise run setup     # 가상 환경과 커밋 훅. 처음 한 번
+mise run test
+mise run check     # ruff, pyrefly
+mise run dead      # vulture
+./run.sh --phase lex examples/canon.clef
+```
 
-Docs are local at `node_modules/vite-plus/docs` or online at https://viteplus.dev/guide/.
+언어와 각 단계의 입출력은 `docs/SPEC.md`, 구현 방법은 `docs/PLAN.md`가 정한다. 둘이 어긋나면 SPEC이 우선이다.
 
-## Built-in Commands vs Scripts
+## 테스트 분담
 
-`vp <name>` runs a built-in command. `vp run <name>` runs a `package.json` script or a `vite.config.ts` task. Scripts cannot overwrite built-ins, so `vp dev` and `vp run dev` may do different things. Check `package.json` and `vite.config.ts` first, and run `vp run <name>` when the project defines a script or task with that name.
+`src/`는 사람이 직접 작성하고, 테스트(`tests/`)의 작성과 실행은 에이전트가 맡는다. 에이전트는 테스트가 실패해도 `src/`를 고치지 않고 원인을 알린다. 이 분담은 `docs/AI_USAGE.md`의 테스트 방법에 그대로 적는다.
 
-## Running Scripts
+## docstring
 
-Run TypeScript and JavaScript files with `vpx <file>`, for example `vpx ./scripts/seed.ts --dry-run`. It handles enums, decorators, JSX, and tsconfig `paths`, so do not add `tsx` or `ts-node` to run scripts. `vpx --watch <file>` reruns the file when a file it uses changes, in place of `tsx watch`. `vp node <file>` runs plain Node.js.
+클래스, 함수, 메소드에 한 줄 docstring을 단다. 아주 단순하게 적고, 직접 쓴 주석처럼 짧게 끝낸다. `Args:`, `Returns:`는 쓰지 않는다.
 
-## Tool Versions
-
-Run `vp toolchain` to show versions and relationships in the active Vite+
-release. Add a tool name to select part of the graph. For example, run
-`vp toolchain vite`. Use `--global` to ignore the local `vite-plus` package. Use
-`vp why <package>` to show the package-manager dependency graph.
-
-## Review Checklist
-
-- [ ] Run `vp install` after pulling remote changes and before getting started.
-- [ ] Run `vp check` and `vp test` to format, lint, type check and test changes.
-- [ ] Check if there are `vite.config.ts` tasks or `package.json` scripts necessary for validation, run via `vp run <script>`.
-- [ ] If setup, runtime, or package-manager behavior looks wrong, run `vp env doctor` and include its output when asking for help.
-
-<!--VITE PLUS END-->
+예시는 설명보다 중요하므로 뻔한 곳이 아니면 넣는다. 실행되는 예시는 `>>>`로 쓰고(`import`나 준비 줄 없이 되는 곳), 그 밖은 `Example:` 아래에 `"C10" -> E002`처럼 적는다. `pytest`는 `--doctest-modules`로 `>>>`만 검사한다.

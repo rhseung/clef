@@ -1,3 +1,8 @@
 {
-  "recommendations": ["VoidZero.vite-plus-extension-pack", "thang-nm.flow-icons"]
+  "recommendations": [
+    "charliermarsh.ruff",
+    "meta.pyrefly",
+    "ms-python.python",
+    "thang-nm.flow-icons"
+  ]
 }

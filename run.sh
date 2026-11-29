@@ -1,2 +1,2 @@
 #!/bin/sh
-exec vpx "$(dirname "$0")/src/cli/main.ts" "$@"
+exec "$(dirname "$0")/.venv/bin/python" -m clef "$@"
