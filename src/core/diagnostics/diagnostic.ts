@@ -1,4 +1,4 @@
-import type { SourceFile, Span } from '../common/span';
+import type { Span } from '../common/span';
 import { pipe, sortBy, uniqBy } from 'es-toolkit/fp';
 
 export type Severity = 'error' | 'warning';
@@ -7,6 +7,11 @@ export type DiagCode =
   | 'E001'
   | 'E002'
   | 'E003'
+  | 'E004'
+  | 'E005'
+  | 'E012'
+  | 'E013'
+  | 'E105'
   | 'E010'
   | 'E011'
   | 'E101'
@@ -42,36 +47,11 @@ export class Diagnostic {
     readonly help?: string,
   ) {}
 
-  // error[E307]: message
-  private get title(): string {
-    return `${this.severity}[${this.code}]: ${this.message}`;
-  }
-
-  // 1:21 error[E307]: message
-  format(): string {
-    const head = `${this.span.line}:${this.span.col} ${this.title}`;
-    return this.help ? `${head}\n\thelp: ${this.help}` : head;
-  }
-
-  /**
-   * a.clef:1:21: error[E307]: pitch C#4 is not in the C major scale (use +2st instead)
-   * 1 | track piano = C#4:4 + 2d
-   *   |                     ^
-   *  = help: ...
-   */
-  formatFull(file: SourceFile): string {
-    const { line, col, endCol } = this.span;
-    const pad = ' '.repeat(String(line).length);
-    const caret = ' '.repeat(col - 1) + '^'.repeat(Math.max(1, endCol - col));
-
-    return [
-      `${file.name}:${line}:${col}: ${this.title}`,
-      `${line} | ${file.lineText(line)}`,
-      `${pad} | ${caret}`,
-      this.help && `${pad} = help: ${this.help}`,
-    ]
-      .filter(Boolean)
-      .join('\n');
+  // a.clef:1:21: error[E307]: message (help)
+  format(fileName: string): string {
+    const { line, col } = this.span;
+    const head = `${fileName}:${line}:${col}: ${this.severity}[${this.code}]: ${this.message}`;
+    return this.help ? `${head} (${this.help})` : head;
   }
 }
 

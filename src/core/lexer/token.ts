@@ -111,6 +111,7 @@ abstract class TokenBase implements TokenFields {
   readonly lexeme: string;
   readonly span: Span;
   readonly spaceBefore: boolean;
+  abstract readonly kind: string;
 
   constructor(fields: TokenFields) {
     this.lexeme = fields.lexeme;
@@ -118,7 +119,10 @@ abstract class TokenBase implements TokenFields {
     this.spaceBefore = fields.spaceBefore;
   }
 
-  abstract format(): string;
+  format(): string {
+    const text = this.kind === 'NEWLINE' ? '\\n' : this.lexeme;
+    return `${this.span.line}:${this.span.col} ${this.kind} ${text}`;
+  }
 }
 
 // C#4, Bb3
@@ -133,10 +137,6 @@ export class NoteToken extends TokenBase {
   ) {
     super(fields);
   }
-
-  override format(): string {
-    return `NOTE(${this.letter},${this.acc},${this.octave})`;
-  }
 }
 
 // C, F#, Bb
@@ -150,10 +150,6 @@ export class PitchClassToken extends TokenBase {
   ) {
     super(fields);
   }
-
-  override format(): string {
-    return `PITCHCLASS(${this.letter}${this.acc})`;
-  }
 }
 
 // m1, c4, bass_line
@@ -166,10 +162,6 @@ export class IdentToken extends TokenBase {
   ) {
     super(fields);
   }
-
-  override format(): string {
-    return `IDENT(${this.name})`;
-  }
 }
 
 // 4, 480
@@ -181,10 +173,6 @@ export class IntToken extends TokenBase {
     readonly value: number,
   ) {
     super(fields);
-  }
-
-  override format(): string {
-    return `INT(${this.value})`;
   }
 }
 
@@ -199,10 +187,6 @@ export class IntervalToken extends TokenBase {
   ) {
     super(fields);
   }
-
-  override format(): string {
-    return `INTERVAL(${this.size},${this.unit})`;
-  }
 }
 
 // 값이 없는 키워드와 구두점
@@ -212,10 +196,6 @@ export class SimpleToken extends TokenBase {
     readonly kind: KeywordKind | PunctKind,
   ) {
     super(fields);
-  }
-
-  override format(): string {
-    return this.kind;
   }
 }
 

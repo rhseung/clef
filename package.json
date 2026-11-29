@@ -15,7 +15,6 @@
     "@tonejs/midi": "^2.0.28",
     "codemirror": "^6.0.2",
     "es-toolkit": "^1.53.2",
-    "picocolors": "^1.1.1",
     "tone": "^15.1.22",
     "ts-pattern": "^5.9.2"
   },

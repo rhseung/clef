@@ -13,20 +13,8 @@ export function span(line: number, col: number, endCol: number): Span {
 }
 
 export class SourceFile {
-  private readonly lines: readonly string[];
-
   constructor(
     readonly name: string,
     readonly text: string,
-  ) {
-    this.lines = text.split('\n');
-  }
-
-  lineText(line: number): string {
-    return (this.lines[line - 1] ?? '').replace(/\r$/, '');
-  }
-
-  get lineCount(): number {
-    return this.lines.length;
-  }
+  ) {}
 }
