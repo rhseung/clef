@@ -12,7 +12,7 @@ Nov 16, 2026 @류현승
 - 타깃은 틱 기반 이벤트 중간 표현이다. 이벤트 하나는 (tick, channel, pitch, duration)이고, Standard MIDI File의 음 이벤트와 일대일로 대응한다.
 - 컴파일러는 렉서, 파서, AST, 의미 분석, 중간 표현 생성, 최적화까지 구현한다. 기계어 생성은 하지 않는다.
 - 중간 표현을 SMF 파일로 쓰는 출력기는 선택 사항이다.
-- 구현 언어는 TypeScript이다. 이 문서는 언어에 의존하지 않는 형태로 자료구조를 기술한다.
+- 구현 언어는 Python 3.14이다. 이 문서는 언어에 의존하지 않는 형태로 자료구조를 기술한다.
 
 ### 핵심 아이디어
 
@@ -245,7 +245,7 @@ ArgList   -> Expr | ArgList COMMA Expr
 LALR(1) 표를 쓰는 LR 파서이다. 표는 위 BNF로 LR(1) 항목 집합을 만들고 core가 같은 상태를 합쳐 얻는다. 생성기를 쓰지 않고 직접 만든다.
 
 - `item`의 시작 토큰 집합은 BAR, NOTE, REST, IDENT, INT, INTERVAL, `(`, `[`이다. `seq`가 끝나는 토큰은 NEWLINE, EOF, `&`, `)`, `]`, `,`이다.
-- 함수 호출과 괄호 묶음은 다음 토큰만으로는 구분할 수 없다. `m1 (m1+2d)`는 두 항목의 연결이고 `f(m1)`는 호출이다. 따라서 토큰에 `spaceBefore`(바로 앞에 공백이 있었는지) 필드가 필요하다. 렉서는 두 경우 모두 LPAREN을 낸다. 파서가 터미널을 고를 때 IDENT 바로 뒤에 있고 `spaceBefore`가 없는 `(`만 `CALL_LP`로 바꿔 읽는다.
+- 함수 호출과 괄호 묶음은 다음 토큰만으로는 구분할 수 없다. `m1 (m1+2d)`는 두 항목의 연결이고 `f(m1)`는 호출이다. 따라서 토큰에 `space_before`(바로 앞에 공백이 있었는지) 필드가 필요하다. 렉서는 두 경우 모두 LPAREN을 낸다. 파서가 터미널을 고를 때 IDENT 바로 뒤에 있고 `space_before`가 없는 `(`만 `CALL_LP`로 바꿔 읽는다.
 - 헤더가 문장보다 앞에 와야 한다는 규칙은 문법이 아니라 `Line` 생산을 줄이는 시점의 동작에서 검사한다. 위반하면 E010을 보고하고 그 줄을 버린다. 헤더 구간과 문장 구간을 문법에서 나누면 오류 복구용 생산과 충돌하기 때문이다.
 - 오류 복구는 `Line -> ERROR NEWLINE` 생산과 패닉 모드이다. 오류를 만나면 스택에서 `ERROR`를 받을 수 있는 상태까지 팝하고, 입력에서 NEWLINE을 만날 때까지 토큰을 버린 뒤 다음 줄부터 다시 파싱한다.
 - E011은 마지막 NEWLINE 또는 EOF에서 구문 오류가 났고 열린 괄호가 남아 있을 때 보고한다. 위치는 가장 안쪽에서 열린 괄호이다. 닫히지 않은 괄호 뒤의 줄은 모두 그 괄호 안으로 들어가므로 그 뒤 문장의 오류는 보고되지 않는다.
@@ -359,8 +359,8 @@ LALR(1) 표를 쓰는 LR 파서이다. 표는 위 BNF로 LR(1) 항목 집합을 
 
 ```
 Span        { line, col, endCol }                 // 모든 위치는 1부터 센다
-Rational    { num, den }                          // den > 0, 기약 분수로 정규화, 단위는 온음표
-Token       { kind, lexeme, value, span, spaceBefore }
+Fraction                                          // 표준 라이브러리 fractions.Fraction, 단위는 온음표
+Token       { kind, lexeme, value, span, space_before }
 Diagnostic  { severity: Error | Warning, code, message, span, help? }
 ```
 
@@ -370,14 +370,14 @@ Diagnostic  { severity: Error | Warning, code, message, span, help? }
 
 ```
 Program   { header: Header, stmts: [Stmt] }
-Header    { timeNum, timeDen, tonic, mode, tempo, unit: Rational }   // 생략된 값은 기본값으로 채움
+Header    { timeNum, timeDen, tonic, mode, tempo, unit: Fraction }   // 생략된 값은 기본값으로 채움
 
 Stmt  = Assign { name, expr }
       | Def    { name, params: [(name, type)], ret: type, body: Expr }
       | Track  { instrument, expr }
 
-Expr  = NoteLit     { letter, accidental, octave, lenMul: Rational, tie: bool }
-      | RestLit     { lenMul: Rational }
+Expr  = NoteLit     { letter, accidental, octave, lenMul: Fraction, tie: bool }
+      | RestLit     { lenMul: Fraction }
       | IntLit      { value }
       | IntervalLit { amount, kind: Diatonic | Semitone }
       | Var         { name }
@@ -386,7 +386,7 @@ Expr  = NoteLit     { letter, accidental, octave, lenMul: Rational, tie: bool }
       | Par         { left, right }
       | Transpose   { expr, interval: Expr, sign: +1 | -1 }
       | Repeat      { expr, count: Expr }
-      | Group       { expr, lenMul: Rational }
+      | Group       { expr, lenMul: Fraction }
 ```
 
 파스 트리에서 AST로 바꿀 때 괄호 `( )` 노드와 자식이 하나뿐인 중간 규칙 노드를 제거한다. 공백 연결은 편평한 `Seq`로 만든다.
@@ -412,7 +412,6 @@ Scope    : 함수 본문 안에서는 매개변수 목록을 전역보다 먼저
 | lower    | HIR에서 LIR로 변환                          |
 | diag     | Diagnostic 수집과 출력, 오류 코드 표        |
 | tables   | 악기표, 온음계 표 같은 상수                 |
-| rational | 유리수 연산                                 |
 
 ### 단계별 출력
 
@@ -439,7 +438,7 @@ Scope    : 함수 본문 안에서는 매개변수 목록을 전역보다 먼저
 평가는 타입이 맞는 AST를 실제 시간과 음높이를 가진 이벤트 열로 바꾼다. 평가 방식은 값 전달(call by value)이다. 변수는 정의할 때 평가해서 값을 저장하고, 함수 호출은 인자를 먼저 평가한 뒤 매개변수를 묶은 새 환경에서 본문을 평가한다. 함수 호출이 본문을 그 자리에 펼친 것과 같으므로 별도의 인라이닝 없이도 호출은 모두 사라진다.
 
 ```
-PhraseVal   { events: [Event], length: Rational }
+PhraseVal   { events: [Event], length: Fraction }
 Event       = NoteEv { start, dur, pitch, tieNext, origin: Span }
             | RestEv { start, dur, origin: Span }
 IntVal      { value }
@@ -1297,13 +1296,13 @@ track piano channel 0
 ### 확인할 것
 
 - [ ] 데모는 팀원 두 사람이 모두 말해야 한다. 팀 구성을 확인한다.
-- [ ] Conform 자동 채점이 어느 컴퓨터에서 `run.sh`를 실행하는가. 채점자의 컴퓨터라면 `vpx` 설치를 전제할 수 없다.
+- [ ] Conform 자동 채점이 어느 컴퓨터에서 `run.sh`를 실행하는가. 채점자의 컴퓨터라면 `mise` 설치를 전제할 수 없다.
 
 ### 설계 결정 (임시 값)
 
 아래 값은 구현을 시작하기 위해 정한 임시 값이며 구현하면서 바꿀 수 있다.
 
-- 언어 이름은 Clef, 구현 언어는 TypeScript로 정했다.
+- 언어 이름은 Clef, 구현 언어는 Python으로 정했다.
 - 조성은 장조와 자연 단음계만 지원하고, 곡 중간에 조성을 바꾸는 기능은 없다.
 - 온음계 이조는 조성의 음계 안에 있는 음에만 허용한다(E307). 음계 밖의 음은 반음 이조를 쓴다.
 - 못갖춘마디는 지원하지 않는다.
