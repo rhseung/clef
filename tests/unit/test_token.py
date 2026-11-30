@@ -19,3 +19,14 @@ def test_token_format() -> None:
 def test_rules_keep_declaration_order() -> None:
     order = [token for _, token in RULES]
     assert order.index(Newline) < order.index(KwTime) < order.index(NoteToken)
+
+
+def test_spelling_only_for_fixed_text_tokens() -> None:
+    spelled = {token.kind: token.spelling for _, token in RULES if token.spelling is not None}
+    assert spelled["PLUS"] == "+"
+    assert spelled["KW_TIME"] == "time"
+    assert spelled["REST"] == "_"
+    assert len(spelled) == 12 + 1 + 14  # 키워드, 쉼표, 구두점
+    assert Plus.spelling == "+"
+    assert NoteToken.spelling is None
+    assert Newline.spelling is None
