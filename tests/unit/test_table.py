@@ -44,7 +44,7 @@ def test_lr0_part_drops_the_lookahead() -> None:
     assert LR1Item(1, 2, "$").lr0 == LR1Item(1, 2, "+").lr0 == LR0Item(1, 2)
 
 
-# PLAN 7단계의 표: LALR 상태 수와 충돌 수
+# 예제 grammar별 LALR 상태 수와 충돌 수
 @pytest.mark.parametrize(
     ("grammar", "states", "conflicts"),
     [

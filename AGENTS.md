@@ -12,7 +12,7 @@ mise run dead      # vulture
 uv run tools/show.py table examples/grammars/else.txt   # 시연용
 ```
 
-언어와 각 단계의 입출력은 `docs/SPEC.md`, 구현 방법은 `docs/PLAN.md`가 정한다. 둘이 어긋나면 SPEC이 우선이다.
+언어와 각 단계의 입출력은 `docs/SPEC.md`가 정한다.
 
 ## 테스트 분담
 
