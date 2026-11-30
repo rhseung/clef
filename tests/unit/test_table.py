@@ -1,8 +1,9 @@
 import pytest
 
+from clef.grammar.automaton import Accept, Reduce, Shift, Table
 from clef.grammar.grammar import END, Grammar, Production, augmented_grammar
+from clef.grammar.lalr import LALR, LALRItem
 from clef.grammar.lr import LR0Item, LR1Item
-from clef.grammar.table import Accept, Reduce, Shift, Table, lalr_table
 
 
 def make(*rules: str) -> Grammar:
@@ -14,6 +15,10 @@ def make(*rules: str) -> Grammar:
 
 
 ETF = make("E -> E + T", "E -> T", "T -> T * F", "T -> F", "F -> ( E )", "F -> id")
+
+
+def lalr_table(grammar: Grammar) -> Table:
+    return LALR.of(grammar).table
 
 
 def accepts(grammar: Grammar, table: Table, text: str) -> bool:
@@ -88,3 +93,80 @@ def test_epsilon_production() -> None:
     assert accepts(grammar, table, "b")
     assert accepts(grammar, table, "a b")
     assert not accepts(grammar, table, "a")
+
+
+SMALL = make("E -> E + T", "E -> T", "T -> id")
+
+
+def test_table_str_uses_textbook_notation() -> None:
+    lines = str(lalr_table(SMALL)).splitlines()
+    assert lines[1].split() == ["state", "+", "id", "$", "E", "T"]
+    assert lines[3].split() == ["0", "s3", "1", "2"]
+    assert "acc" in str(lalr_table(SMALL))
+
+
+def test_table_str_groups_action_and_goto_columns() -> None:
+    top, header, rule = str(lalr_table(SMALL)).splitlines()[:3]
+    assert top.index("ACTION") > header.index("state") + len("state")
+    assert top.index("ACTION") < header.index("E")
+    assert top.index("GOTO") >= header.index("E") - 1
+    assert len(top) == len(rule)
+
+
+def test_table_str_lists_conflicts() -> None:
+    table = lalr_table(make("E -> E + E", "E -> id"))
+    assert any(line.startswith("state ") and "+: " in line for line in str(table).splitlines()[3:])
+
+
+def test_table_str_shows_every_action_in_a_conflict_cell() -> None:
+    table = lalr_table(make("E -> E + E", "E -> id"))
+    (conflict,) = table.conflicts
+    cell = f"{conflict.first}/{conflict.second}"
+    lines = str(table).splitlines()
+    row = next(line for line in lines[3:] if line.split()[0] == str(conflict.state))
+    assert cell in row.split()
+    assert lines[-1] == str(conflict)
+
+
+def test_merged_transitions_match_the_table() -> None:
+    automaton = LALR.of(make("S -> C C", "C -> c C", "C -> d"))
+    assert len(automaton.states) == 7  # 용책: canonical LR(1) 10개 -> LALR 7개
+    assert len(automaton.transitions) == 7
+    productions = automaton.grammar.productions
+    for state, row in enumerate(automaton.transitions):
+        for symbol, target in row.items():
+            moved = {
+                (i.lr0.production, i.lr0.dot + 1)
+                for i in automaton.states[state]
+                if productions[i.lr0.production].body[i.lr0.dot : i.lr0.dot + 1] == (symbol,)
+            }
+            assert moved <= {(i.lr0.production, i.lr0.dot) for i in automaton.states[target]}
+
+
+def test_mermaid_lists_every_transition() -> None:
+    automaton = LALR.of(SMALL)
+    lines = automaton.mermaid().splitlines()
+    assert lines[0] == "stateDiagram-v2"
+    assert len(lines) == 1 + sum(len(row) for row in automaton.transitions)
+    assert "    0 --> 1: E" in lines
+
+
+def test_lalr_item_groups_lookaheads() -> None:
+    grammar = make("S -> C C", "C -> c C", "C -> d")
+    automaton = LALR.of(grammar)
+    assert {i.describe(grammar) for i in automaton.states[4]} == {"[C -> d •, $/c/d]"}
+    for state in automaton.states:
+        assert len({item.lr0 for item in state}) == len(state)
+
+
+@pytest.mark.parametrize("items", [set[LR1Item](), {LR1Item(1, 0, "$"), LR1Item(1, 1, "$")}])
+def test_lalr_item_needs_one_shared_lr0_item(items: set[LR1Item]) -> None:
+    with pytest.raises(ValueError, match="same core"):
+        LALRItem(frozenset(items))
+
+
+def test_group_collects_lookaheads_per_core() -> None:
+    items = {LR1Item(2, 1, "c"), LR1Item(1, 0, "$"), LR1Item(2, 1, "$"), LR1Item(2, 0, "c")}
+    grouped = {(i.lr0.production, i.lr0.dot): i.lookaheads for i in LALRItem.group(items)}
+    assert grouped == {(1, 0): {"$"}, (2, 0): {"c"}, (2, 1): {"$", "c"}}
+    assert LALRItem.group(set[LR1Item]()) == frozenset()
