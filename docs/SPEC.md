@@ -72,7 +72,7 @@ Nov 16, 2026 @류현승
 
 `sema`가 평가 단계까지 도는 이유는 마디 길이, 음역, 붙임줄 같은 의미 오류를 평가기가 찾기 때문이다.
 
-시연용 선택 옵션은 `--emit ast|ast-opt|hir|hir-opt`(`--phase` 대신 내부 단계를 본다), `-O0`, `-o <출력.mid>`이다. `--emit states|table|automaton`은 LALR state, ACTION/GOTO table, diagram(HTML)을 출력한다. 입력 파일은 `.clef`가 아니라 한 줄에 production 하나인 grammar 파일(`examples/grammars/`)이고, 생략하면 Clef 문법을 쓴다.
+선택 옵션은 `-O0`, `-o <출력.mid>`이다. 중간 결과는 CLI가 아니라 시연용 script로 본다. `tools/show.py <ast|ast-opt|hir|hir-opt> <파일.clef>`는 내부 단계를, `tools/show.py <states|table|automaton> <grammar 파일>`은 LALR state, ACTION/GOTO table, diagram(HTML)을 출력한다. 이 문서에서 `show hir`는 이 script의 출력을 뜻한다.
 
 ## 어휘 규칙
 
@@ -415,7 +415,7 @@ Scope    : 함수 본문 안에서는 매개변수 목록을 전역보다 먼저
 
 ### 단계별 출력
 
-각 단계의 결과는 "실행 규약" 절의 `--phase`와 `--emit`으로 본다. 테스트는 입력 파일과 기대 출력 파일의 쌍으로 작성하고, 실제 출력과 문자열로 비교한다.
+각 단계의 결과는 "실행 규약" 절의 `--phase`와 `tools/show.py`로 본다. 테스트는 입력 파일과 기대 출력 파일의 쌍으로 작성하고, 실제 출력과 문자열로 비교한다.
 
 ## 의미 분석
 
@@ -618,10 +618,10 @@ SMF 출력기는 선택 사항이다. 구현한다면 LIR을 다음 규칙으로
 
 ### 텍스트 출력 형식
 
-골든 파일 테스트를 위해 `--emit hir`와 `--phase ir`의 출력 형식을 다음과 같이 고정한다.
+골든 파일 테스트를 위해 `show hir`와 `--phase ir`의 출력 형식을 다음과 같이 고정한다.
 
 ```
-// --emit hir
+// show hir
 track piano channel 0
 note 0 1/4 60
 note 1/4 1/4 64
@@ -690,7 +690,7 @@ track piano channel 0
 def twice(p: Phrase): Phrase = p p
 track piano = twice(m1 + 2d)
 
-// 변환 후 (--emit ast-opt)
+// 변환 후 (show ast-opt)
 Track(piano, Seq[Transpose(Var(m1), +2d), Transpose(Var(m1), +2d)])
 ```
 
@@ -709,19 +709,19 @@ Track(piano, Seq[Transpose(Var(m1), +2d), Transpose(Var(m1), +2d)])
 트랙의 이벤트에서 `tieNext`가 참인 음 e를 찾아, 시각 `e.start + e.dur`에 시작하는 같은 음높이의 음 n과 합친다. 합친 음의 `dur`는 둘을 더한 값이고 `tieNext`는 n의 값을 따른다. 체인이 길면 끝까지 따라가며 합친다. 짝이 있다는 것은 6단계의 붙임줄 검사(E304)가 보장하므로 이 단계에서 짝이 없는 경우는 없다.
 
 ```
-// 변환 전 (--emit hir)
+// 변환 전 (show hir)
 note 0 1/4 60 tie
 note 1/4 1/4 60
 note 1/2 1/2 64
 
-// 변환 후 (--emit hir-opt)
+// 변환 후 (show hir-opt)
 note 0 1/2 60
 note 1/2 1/2 64
 ```
 
 ### 쉼표 병합
 
-앞 쉼표의 끝 시각이 뒤 쉼표의 시작 시각과 같으면 하나로 합친다. 쉼표는 하강에서 버려지므로 LIR 결과는 변하지 않고, `--emit hir-opt`로만 확인할 수 있다.
+앞 쉼표의 끝 시각이 뒤 쉼표의 시작 시각과 같으면 하나로 합친다. 쉼표는 하강에서 버려지므로 LIR 결과는 변하지 않고, `show hir-opt`로만 확인할 수 있다.
 
 ```
 // 변환 전
@@ -943,7 +943,7 @@ t.clef:2:1: error[E010]: unexpected 'time', headers must come before statements
 
 첫 번째 오류 예시처럼 한 문장에서 오류가 나도 다음 줄부터 다시 파싱하므로 두 오류가 모두 보고되어야 한다.
 
-### 3단계: AST (`--emit ast`)
+### 3단계: AST (`show ast`)
 
 ```
 # 입력
@@ -1045,7 +1045,7 @@ track piano = f(C4:4)
 t.clef:1:28: error[E401]: function 'f' is recursive (f -> f)
 ```
 
-### 6단계: 평가 (`--emit hir`)
+### 6단계: 평가 (`show hir`)
 
 평가 단계의 오류 예시다. 오류가 난 정의를 쓰는 식은 조용히 건너뛰므로 아래에 적은 진단만 나온다.
 
@@ -1208,7 +1208,7 @@ track piano channel 0
 ### 5단계와 7단계: 최적화
 
 ```
-# 입력: 인라이닝 (--emit ast-opt)
+# 입력: 인라이닝 (show ast-opt)
 def twice(p: Phrase): Phrase = p p
 m1 = C4 E4
 track piano = twice(m1 + 2d)
@@ -1216,28 +1216,28 @@ track piano = twice(m1 + 2d)
 Assign(m1, Seq[Note(C4), Note(E4)])
 Track(piano, Seq[Transpose(Var(m1), +2d), Transpose(Var(m1), +2d)])
 
-# 입력: 같은 종류의 이조 접기 (--emit ast-opt)
+# 입력: 같은 종류의 이조 접기 (show ast-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 2d + 3d
 # 기대 출력
 Assign(m1, Seq[Note(C4), Note(E4), Note(G4), Note(E4)])
 Track(piano, Transpose(Var(m1), +5d))
 
-# 입력: 부호가 다른 반음 이조 (--emit ast-opt)
+# 입력: 부호가 다른 반음 이조 (show ast-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 3st - 3st
 # 기대 출력
 Assign(m1, Seq[Note(C4), Note(E4), Note(G4), Note(E4)])
 Track(piano, Var(m1))
 
-# 입력: 종류가 다른 이조는 접지 않는다 (--emit ast-opt)
+# 입력: 종류가 다른 이조는 접지 않는다 (show ast-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 2d + 3st
 # 기대 출력
 Assign(m1, Seq[Note(C4), Note(E4), Note(G4), Note(E4)])
 Track(piano, Transpose(Transpose(Var(m1), +2d), +3st))
 
-# 입력: 인라이닝 뒤에 이조 접기 (--emit ast-opt)
+# 입력: 인라이닝 뒤에 이조 접기 (show ast-opt)
 def up(p: Phrase): Phrase = p + 2d
 m1 = C4 E4 G4 E4
 track piano = up(m1) + 3d
@@ -1247,12 +1247,12 @@ Track(piano, Transpose(Var(m1), +5d))
 
 # 입력: 붙임줄 병합
 track piano = C4~ C4 E4:2
-# 기대 출력 (--emit hir)
+# 기대 출력 (show hir)
 track piano channel 0
 note 0 1/4 60 tie
 note 1/4 1/4 60
 note 1/2 1/2 64
-# 기대 출력 (--emit hir-opt)
+# 기대 출력 (show hir-opt)
 track piano channel 0
 note 0 1/2 60
 note 1/2 1/2 64
@@ -1263,12 +1263,12 @@ track piano channel 0
 
 # 입력: 쉼표 병합
 track piano = _ _ C4:2
-# 기대 출력 (--emit hir)
+# 기대 출력 (show hir)
 track piano channel 0
 rest 0 1/4
 rest 1/4 1/4
 note 1/2 1/2 60
-# 기대 출력 (--emit hir-opt)
+# 기대 출력 (show hir-opt)
 track piano channel 0
 rest 0 1/2
 note 1/2 1/2 60

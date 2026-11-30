@@ -1,0 +1,57 @@
+# Clef
+
+Clef는 음악 DSL 컴파일러입니다. 코드로 작성한 악보의 타입, 마디 길이, 악기 음역을 검사하고 MIDI 이벤트에 대응하는 IR을 출력합니다.
+
+[@rhseung](https://github.com/rhseung) [@hoony6134](https://github.com/hoony6134)
+
+## 실행
+
+[mise](https://mise.jdx.dev)가 필요합니다. 처음 한 번 아래 명령으로 설치합니다.
+
+```sh
+mise install
+mise run setup
+```
+
+컴파일러는 다음과 같이 실행합니다.
+
+```sh
+./run.sh --phase lex examples/canon.clef
+```
+
+| `--phase` | 출력 | 동작 |
+| --------- | ---- | ---- |
+| `lex` | 토큰 | O |
+| `parse` | 파스 트리 | X |
+| `sema` | 이름과 타입 목록 | X |
+| `ir` | IR | X |
+
+| 종료 코드 | 뜻 |
+| --------- | -- |
+| 0 | 성공 |
+| 1 | 컴파일러 내부 오류 |
+| 2 | 입력 오류, 잘못된 사용, 읽을 수 없는 파일 |
+
+## 중간 결과 확인
+
+`tools/show.py`는 grammar 파일을 읽어 LALR state, table, diagram을 출력합니다.
+
+```sh
+uv run tools/show.py table examples/grammars/else.txt
+uv run tools/show.py automaton examples/grammars/expr.txt > lalr.html
+```
+
+| 첫 번째 인자 | 출력 |
+| ------------ | ---- |
+| `states` | state별 item |
+| `table` | ACTION/GOTO table |
+| `automaton` | diagram과 table을 담은 HTML. 브라우저에서 열며 인터넷 연결이 필요합니다. |
+
+| `examples/grammars/` | conflict |
+| -------------------- | -------- |
+| `expr.txt` | 없음 |
+| `ambiguous.txt` | shift/reduce |
+| `else.txt` | shift/reduce |
+| `reduce.txt` | reduce/reduce |
+
+grammar 파일에는 한 줄에 production을 하나씩 적습니다(`E -> E + T`). 첫 줄의 head가 start symbol입니다.
