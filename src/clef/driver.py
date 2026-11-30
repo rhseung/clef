@@ -28,6 +28,9 @@ class Emit(StrEnum):
         ./run.sh --emit ast-opt a.clef
     """
 
+    STATES = "states"
+    TABLE = "table"
+    AUTOMATON = "automaton"
     AST = "ast"
     OPTIMIZED_AST = "ast-opt"
     HIR = "hir"

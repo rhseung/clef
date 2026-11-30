@@ -143,12 +143,27 @@ def test_merged_transitions_match_the_table() -> None:
             assert moved <= {(i.lr0.production, i.lr0.dot) for i in automaton.states[target]}
 
 
-def test_mermaid_lists_every_transition() -> None:
+def test_mermaid_has_a_box_per_state_and_every_transition() -> None:
     automaton = LALR.of(SMALL)
     lines = automaton.mermaid().splitlines()
-    assert lines[0] == "stateDiagram-v2"
-    assert len(lines) == 1 + sum(len(row) for row in automaton.transitions)
-    assert "    0 --> 1: E" in lines
+    edges = sum(len(row) for row in automaton.transitions)
+    assert lines[0] == "flowchart LR"
+    assert len(lines) == 1 + len(automaton.states) + edges
+    assert lines[1].startswith('    s0["state 0<br/>')
+    assert '    s0 -- "E" --> s1' in lines
+
+
+def test_mermaid_escapes_punctuation_in_labels() -> None:
+    assert '-- "#43;" -->' in LALR.of(SMALL).mermaid()
+
+
+def test_describe_state_lists_items_in_production_order() -> None:
+    assert LALR.of(SMALL).describe_state(0) == [
+        "[S' -> • E, $]",
+        "[E -> • E + T, $/+]",
+        "[E -> • T, $/+]",
+        "[T -> • id, $/+]",
+    ]
 
 
 def test_lalr_item_groups_lookaheads() -> None:

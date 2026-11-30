@@ -56,6 +56,11 @@ class Accept:
 type Action = Shift | Reduce | Accept
 
 
+def _label(text: str) -> str:
+    """Mermaid label. "+" 같은 글자를 markdown으로 읽지 않게 entity로 바꿈"""
+    return "".join(c if c.isalnum() or c == " " else f"#{ord(c)};" for c in text)
+
+
 @dataclass(frozen=True, slots=True)
 class Conflict:
     """한 칸에 action이 둘인 경우
@@ -179,16 +184,26 @@ class LRAutomaton[I: LRItem](ABC):
 
         return Table(actions, gotos, conflicts)
 
+    def describe_state(self, state: int) -> list[str]:
+        """state의 item들. production, dot 순"""
+        items = sorted(self.states[state], key=lambda item: (item.lr0.production, item.lr0.dot))
+        return [item.describe(self.grammar) for item in items]
+
     def mermaid(self) -> str:
-        """Mermaid state diagram
+        """item이 든 상자로 그리는 Mermaid flowchart
 
         Example:
-            stateDiagram-v2
-                0 --> 1: E
+            flowchart LR
+                s0["state 0<br/>..."]
+                s0 -- "E" --> s1
         """
+        nodes = (
+            f'    s{n}["{"<br/>".join(map(_label, [f"state {n}", *self.describe_state(n)]))}"]'
+            for n in range(len(self.states))
+        )
         edges = (
-            f"    {state} --> {target}: {symbol}"
+            f'    s{state} -- "{_label(symbol)}" --> s{target}'
             for state, row in enumerate(self.transitions)
             for symbol, target in row.items()
         )
-        return "\n".join(["stateDiagram-v2", *edges])
+        return "\n".join(["flowchart LR", *nodes, *edges])
