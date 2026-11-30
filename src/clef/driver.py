@@ -5,7 +5,8 @@ from typing import Any
 
 from clef.common.span import SourceFile
 from clef.diagnostics import DiagnosticBag
-from clef.lexer.lexer import dump_tokens, lex
+from clef.emit.lex import format_tokens
+from clef.lexer.lexer import lex
 
 
 class Phase(StrEnum):
@@ -42,7 +43,7 @@ class Step[I, O]:
     """단계 하나. 실행 함수와 결과를 출력 문자열로 바꾸는 함수
 
     Example:
-        Step(Phase.LEXING, lex, dump_tokens)
+        Step(Phase.LEXING, lex, format_tokens)
     """
 
     name: Phase | Emit
@@ -55,7 +56,7 @@ class Pipeline[I, O]:
     """단계를 이어 붙인 것. then이 앞 단계의 출력과 다음 단계의 입력 타입을 맞춘다
 
     Example:
-        Pipeline.start(Step(Phase.LEXING, lex, dump_tokens)).then(Step(Phase.PARSING, ...))
+        Pipeline.start(Step(Phase.LEXING, lex, format_tokens)).then(Step(Phase.PARSING, ...))
     """
 
     steps: tuple[Step[Any, Any], ...]
@@ -85,4 +86,4 @@ class Pipeline[I, O]:
         raise NotImplementedError(f"'{stop}' is not implemented yet")
 
 
-PIPELINE: Pipeline[SourceFile, Any] = Pipeline.start(Step(Phase.LEXING, lex, dump_tokens))
+PIPELINE: Pipeline[SourceFile, Any] = Pipeline.start(Step(Phase.LEXING, lex, format_tokens))

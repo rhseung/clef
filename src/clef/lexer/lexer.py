@@ -166,12 +166,3 @@ def lex(source: SourceFile, diagnostics: DiagnosticBag) -> list[Token]:
         lex(SourceFile("a.clef", "C4"), bag) -> [NoteToken, Newline, Eof]
     """
     return Lexer(source, diagnostics).tokenize()
-
-
-def dump_tokens(tokens: list[Token]) -> str:
-    """--phase lex 출력. Eof는 출력하지 않는다
-
-    Example:
-        [NoteToken, Newline, Eof] -> "1:1 NOTE C4\\n1:3 NEWLINE \\\\n\\n"
-    """
-    return "".join(f"{token}\n" for token in tokens if not isinstance(token, Eof))

@@ -7,7 +7,8 @@ from hypothesis import strategies as st
 
 from clef.common.span import SourceFile
 from clef.diagnostics import Code, DiagnosticBag
-from clef.lexer.lexer import MAX_INT, dump_tokens, lex
+from clef.emit.lex import format_tokens
+from clef.lexer.lexer import MAX_INT, lex
 from clef.lexer.token import Eof, Token
 
 ROOT = Path(__file__).parents[2]
@@ -47,7 +48,7 @@ def test_spec_token_output(source: str, expected: str) -> None:
     tokens, errors = run_lexer(source)
     assert not errors
     lines = expected.replace("BAR PIPE", "BAR |").split("|1:")
-    assert dump_tokens(tokens) == "\n1:".join(lines) + "\n"
+    assert format_tokens(tokens) == "\n1:".join(lines) + "\n"
 
 
 @pytest.mark.parametrize(
