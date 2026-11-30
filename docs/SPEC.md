@@ -145,78 +145,78 @@ Token {
 ### EBNF
 
 ```
-program   = { header NEWLINE } { stmt NEWLINE } EOF
+program    = { header NEWLINE } { statement NEWLINE } EOF
 
-header    = "time" INT "/" INT
-          | "key" PITCHCLASS [ "major" | "minor" ]
-          | "tempo" INT
-          | "unit" INT "/" INT
+header     = "time" INT "/" INT
+           | "key" PITCHCLASS [ "major" | "minor" ]
+           | "tempo" INT
+           | "unit" INT "/" INT
 
-stmt      = assign | def | track
-assign    = IDENT "=" expr
-def       = "def" IDENT "(" [ param { "," param } ] ")" ":" type "=" expr
-param     = IDENT ":" type
-type      = "Note" | "Interval" | "Phrase" | "Int"
-track     = "track" IDENT "=" expr
+statement  = assignment | definition | track
+assignment = IDENT "=" expression
+definition = "def" IDENT "(" [ parameter { "," parameter } ] ")" ":" type "=" expression
+parameter  = IDENT ":" type
+type       = "Note" | "Interval" | "Phrase" | "Int"
+track      = "track" IDENT "=" expression
 
-expr      = par
-par       = seq { "&" seq }
-seq       = item { item }
-item      = BAR | post
-post      = atom { ( "+" | "-" ) atom | "*" atom }
-atom      = NOTE [ length ] [ TIE ]
-          | REST [ length ]
-          | IDENT
-          | IDENT "(" [ expr { "," expr } ] ")"     // 공백 없이 붙은 괄호만 호출
-          | INT
-          | INTERVAL
-          | "(" expr ")"
-          | "[" expr "]" length
-length    = ":" ( INT | "/" INT | INT "/" INT )
+expression = parallel
+parallel   = sequence { "&" sequence }
+sequence   = item { item }
+item       = BAR | postfix
+postfix    = atom { ( "+" | "-" ) atom | "*" atom }
+atom       = NOTE [ length ] [ TIE ]
+           | REST [ length ]
+           | IDENT
+           | IDENT "(" [ expression { "," expression } ] ")"     // 공백 없이 붙은 괄호만 호출
+           | INT
+           | INTERVAL
+           | "(" expression ")"
+           | "[" expression "]" length
+length     = ":" ( INT | "/" INT | INT "/" INT )
 ```
 
 ### BNF
 
-EBNF의 반복과 선택을 풀어 쓰고, 한 줄을 한 단위로 보도록 바꾼 문법이다. 글자가 정해진 terminal은 그 글자(`+`, `time`, `(`)로 적고, 글자가 정해지지 않은 terminal(`IDENT`, `NOTE`, `PITCHCLASS`, `INT`, `INTERVAL`, `NEWLINE`)은 토큰 종류로 적는다. 첫 글자만 대문자인 이름 가운데 `Note`, `Interval`, `Phrase`, `Int`는 타입 키워드 terminal이고 나머지는 nonterminal이다. 마디선 terminal `|`는 BNF의 선택 symbol과 구별하려고 이 BNF에서만 `"|"`로 적는다. `ε`은 빈 production이다. `CALL_LP`는 글자가 `(`이지만 `(`와 다른 terminal이며 아래 파싱 방법에서 설명한다. `ERROR`와 입력 끝 `$`도 terminal이다.
+EBNF의 반복과 선택을 풀어 쓰고, 한 줄을 한 단위로 보도록 바꾼 문법이다. 글자가 정해진 terminal은 그 글자(`+`, `time`, `(`)로 적고, 글자가 정해지지 않은 terminal(`IDENT`, `NOTE`, `PITCHCLASS`, `INT`, `INTERVAL`, `NEWLINE`)은 토큰 종류로 적는다. 첫 글자만 대문자인 이름 가운데 `Note`, `Interval`, `Phrase`, `Int`는 타입 키워드 terminal이고 나머지는 nonterminal이다. 마디선 terminal `|`는 BNF의 선택 symbol과 구별하려고 이 BNF에서만 `"|"`로 적는다. `ε`은 빈 production이다. `CALL_LEFT_PAREN`는 글자가 `(`이지만 `(`와 다른 terminal이며 아래 파싱 방법에서 설명한다. `ERROR`와 입력 끝 `$`도 terminal이다.
 
 ```
-Program   -> Lines
-Lines     -> Lines Line | ε
-Line      -> Header NEWLINE | Stmt NEWLINE | ERROR NEWLINE
+Program       -> Lines
+Lines         -> Lines Line | ε
+Line          -> Header NEWLINE | Statement NEWLINE | ERROR NEWLINE
 
-Header    -> time INT / INT
-           | key PITCHCLASS | key PITCHCLASS major | key PITCHCLASS minor
-           | tempo INT
-           | unit INT / INT
+Header        -> time INT / INT
+               | key PITCHCLASS | key PITCHCLASS major | key PITCHCLASS minor
+               | tempo INT
+               | unit INT / INT
 
-Stmt      -> IDENT = Expr
-           | def IDENT Lp Params ) : Type = Expr
-           | track IDENT = Expr
-Lp        -> ( | CALL_LP
-Params    -> ε | ParamList
-ParamList -> Param | ParamList , Param
-Param     -> IDENT : Type
-Type      -> Note | Interval | Phrase | Int
+Statement     -> IDENT = Expression
+               | def IDENT LeftParen Parameters ) : Type = Expression
+               | track IDENT = Expression
+LeftParen     -> ( | CALL_LEFT_PAREN
+Parameters    -> ε | ParameterList
+ParameterList -> Parameter | ParameterList , Parameter
+Parameter     -> IDENT : Type
+Type          -> Note | Interval | Phrase | Int
 
-Expr      -> Par
-Par       -> Par & Seq | Seq
-Seq       -> Seq Item | Item
-Item      -> "|" | Post
-Post      -> Post + Atom | Post - Atom | Post * Atom | Atom
-Atom      -> NOTE | NOTE Length | NOTE ~ | NOTE Length ~
-           | _ | _ Length
-           | IDENT | IDENT CALL_LP Args )
-           | INT | INTERVAL
-           | ( Expr )
-           | [ Expr ] Length
-Length    -> : INT | : / INT | : INT / INT
-Args      -> ε | ArgList
-ArgList   -> Expr | ArgList , Expr
+Expression    -> Parallel
+Parallel      -> Parallel & Sequence | Sequence
+Sequence      -> Sequence Item | Item
+Item          -> "|" | Postfix
+Postfix       -> Postfix + Atom | Postfix - Atom | Postfix * Atom | Atom
+Atom          -> NOTE | NOTE Length | NOTE ~ | NOTE Length ~
+               | _ | _ Length
+               | IDENT | IDENT CALL_LEFT_PAREN Arguments )
+               | INT | INTERVAL
+               | ( Expression )
+               | [ Expression ] Length
+Length        -> : INT | : / INT | : INT / INT
+Arguments     -> ε | ArgumentList
+ArgumentList  -> Expression | ArgumentList , Expression
 ```
 
 길이의 분자와 분모는 1 이상이어야 한다. `C4:0`과 `C4:/0`은 E012이다. 식의 AST 깊이가 500을 넘으면 E013이다. 두 검사가 없으면 0으로 나누기와 stack overflow가 컴파일러 고장(종료 코드 1)이 된다.
 
-`ERROR`는 렉서가 내지 않는 가상 terminal이고 오류 복구에만 쓴다. 이 문법은 LALR(1)이며 충돌이 없다. 우선순위는 `Par`, `Seq`, `Post`, `Atom`의 계층으로 문법에 들어 있다.
+`ERROR`는 렉서가 내지 않는 가상 terminal이고 오류 복구에만 쓴다. 이 문법은 LALR(1)이며 충돌이 없다. 우선순위는 `Parallel`, `Sequence`, `Postfix`, `Atom`의 계층으로 문법에 들어 있다.
 
 ### 연산자 우선순위
 
@@ -245,7 +245,7 @@ ArgList   -> Expr | ArgList , Expr
 LALR(1) 표를 쓰는 LR 파서이다. 표는 위 BNF로 LR(1) 항목 집합을 만들고 core가 같은 상태를 합쳐 얻는다. 생성기를 쓰지 않고 직접 만든다.
 
 - `item`의 시작 토큰 집합은 `|`, NOTE, `_`, IDENT, INT, INTERVAL, `(`, `[`이다. `seq`가 끝나는 토큰은 NEWLINE, EOF, `&`, `)`, `]`, `,`이다.
-- 함수 호출과 괄호 묶음은 다음 토큰만으로는 구분할 수 없다. `m1 (m1+2d)`는 두 항목의 연결이고 `f(m1)`는 호출이다. 따라서 토큰에 `space_before`(바로 앞에 공백이 있었는지) 필드가 필요하다. 렉서는 두 경우 모두 LPAREN을 낸다. 파서가 terminal을 고를 때 IDENT 바로 뒤에 있고 `space_before`가 없는 `(`만 `CALL_LP`로 바꿔 읽는다.
+- 함수 호출과 괄호 묶음은 다음 토큰만으로는 구분할 수 없다. `m1 (m1+2d)`는 두 항목의 연결이고 `f(m1)`는 호출이다. 따라서 토큰에 `space_before`(바로 앞에 공백이 있었는지) 필드가 필요하다. 렉서는 두 경우 모두 LPAREN을 낸다. 파서가 terminal을 고를 때 IDENT 바로 뒤에 있고 `space_before`가 없는 `(`만 `CALL_LEFT_PAREN`로 바꿔 읽는다.
 - 헤더가 문장보다 앞에 와야 한다는 규칙은 문법이 아니라 `Line` production을 줄이는 시점의 동작에서 검사한다. 위반하면 E010을 보고하고 그 줄을 버린다. 헤더 구간과 문장 구간을 문법에서 나누면 오류 복구용 production과 충돌하기 때문이다.
 - 오류 복구는 `Line -> ERROR NEWLINE` production과 패닉 모드이다. 오류를 만나면 스택에서 `ERROR`를 받을 수 있는 상태까지 팝하고, 입력에서 NEWLINE을 만날 때까지 토큰을 버린 뒤 다음 줄부터 다시 파싱한다.
 - E011은 마지막 NEWLINE 또는 EOF에서 구문 오류가 났고 열린 괄호가 남아 있을 때 보고한다. 위치는 가장 안쪽에서 열린 괄호이다. 닫히지 않은 괄호 뒤의 줄은 모두 그 괄호 안으로 들어가므로 그 뒤 문장의 오류는 보고되지 않는다.
@@ -254,13 +254,13 @@ LALR(1) 표를 쓰는 LR 파서이다. 표는 위 BNF로 LR(1) 항목 집합을 
 
 | 소스           | 파싱 결과                                             |
 | -------------- | ----------------------------------------------------- |
-| `m1 m1+2d`     | Seq(m1, Transpose(m1, +2d))                           |
+| `m1 m1+2d`     | Sequence(m1, Transpose(m1, +2d))                           |
 | `m1+2d*2`      | Repeat(Transpose(m1, +2d), 2)                         |
-| `a b & c d`    | Par(Seq(a, b), Seq(c, d))                             |
+| `a b & c d`    | Parallel(Sequence(a, b), Sequence(c, d))                             |
 | `f(m1)`        | Call(f, \[m1\])                                       |
-| `f (m1)`       | Seq(f, m1), 공백이 있으므로 호출이 아니다             |
-| `C4:/2 C4:3/2` | Seq(Note(C4, 1/2), Note(C4, 3/2)), 길이는 unit의 배수 |
-| `[C4 D4 E4]:1` | Group(Seq(C4, D4, E4), 1), 전체 길이가 unit의 1배     |
+| `f (m1)`       | Sequence(f, m1), 공백이 있으므로 호출이 아니다             |
+| `C4:/2 C4:3/2` | Sequence(Note(C4, 1/2), Note(C4, 3/2)), 길이는 unit의 배수 |
+| `[C4 D4 E4]:1` | Group(Sequence(C4, D4, E4), 1), 전체 길이가 unit의 1배     |
 
 ## 타입 체계
 
@@ -299,13 +299,13 @@ LALR(1) 표를 쓰는 LR 파서이다. 표는 위 BNF로 LR(1) 항목 집합을 
 
 ### 정의와 이름 규칙
 
-- 변수 `name = expr`의 타입은 우변에서 정해진다. 변수는 정의한 줄 이후에서만 보이고, 이름을 다시 정의하면 E103이다. 정의하기 전에 쓰면 E101이다.
+- 변수 `name = expression`의 타입은 우변에서 정해진다. 변수는 정의한 줄 이후에서만 보이고, 이름을 다시 정의하면 E103이다. 정의하기 전에 쓰면 E101이다.
 - 함수 `def f(p: T1, ...): R = body`는 매개변수 타입과 반환 타입을 반드시 쓴다. 본문의 타입은 R의 부분 타입이어야 한다(위반 시 E204).
 - 함수 이름은 파일 전체에서 보인다. 선언 순서와 상관없이 호출할 수 있다. 재귀 여부는 호출 그래프로 별도 검사한다(E401).
 - 함수 본문은 함수를 선언한 줄보다 앞에서 정의한 전역 변수만 참조할 수 있다.
 - 변수와 함수는 하나의 전역 이름 공간을 쓴다. 둘이 같은 이름이면 E103이다.
 - 매개변수는 함수 본문 안에서만 보이고 같은 이름의 전역 변수를 가린다.
-- `track name = expr`의 우변은 Phrase(또는 Note)여야 한다. `name`은 악기표에 있는 악기 이름이어야 한다(E104).
+- `track name = expression`의 우변은 Phrase(또는 Note)여야 한다. `name`은 악기표에 있는 악기 이름이어야 한다(E104).
 
 ### 오류 타입
 
@@ -369,33 +369,33 @@ Diagnostic  { severity: Error | Warning, code, message, span, help? }
 모든 노드는 `span`을 가지고, 4단계 이후에는 표현식 노드가 `type` 필드를 추가로 가진다.
 
 ```
-Program   { header: Header, stmts: [Stmt] }
-Header    { timeNum, timeDen, tonic, mode, tempo, unit: Fraction }   // 생략된 값은 기본값으로 채움
+Program   { header: Header, statements: [Statement] }
+Header    { timeNumerator, timeDenominator, tonic, mode, tempo, unit: Fraction }   // 생략된 값은 기본값으로 채움
 
-Stmt  = Assign { name, expr }
-      | Def    { name, params: [(name, type)], ret: type, body: Expr }
-      | Track  { instrument, expr }
+Statement  = Assign          { name, expression }
+           | Definition      { name, parameters: [(name, type)], return_type: type, body: Expression }
+           | Track           { instrument, expression }
 
-Expr  = NoteLit     { letter, accidental, octave, lenMul: Fraction, tie: bool }
-      | RestLit     { lenMul: Fraction }
-      | IntLit      { value }
-      | IntervalLit { amount, kind: Diatonic | Semitone }
-      | Var         { name }
-      | Call        { name, args: [Expr] }
-      | Seq         { items: [Expr | BarMark] }       // 중첩된 Seq는 편평화
-      | Par         { left, right }
-      | Transpose   { expr, interval: Expr, sign: +1 | -1 }
-      | Repeat      { expr, count: Expr }
-      | Group       { expr, lenMul: Fraction }
+Expression = NoteLiteral     { letter, accidental, octave, length: Fraction, tie: bool }
+           | RestLiteral     { length: Fraction }
+           | IntLiteral      { value }
+           | IntervalLiteral { amount, kind: Diatonic | Semitone }
+           | Variable        { name }
+           | Call            { name, arguments: [Expression] }
+           | Sequence        { items: [Expression | BarMark] }       // 중첩된 Sequence는 편평화
+           | Parallel        { left, right }
+           | Transpose       { expression, interval: Expression, sign: +1 | -1 }
+           | Repeat          { expression, count: Expression }
+           | Group           { expression, length: Fraction }
 ```
 
-파스 트리에서 AST로 바꿀 때 괄호 `( )` 노드와 자식이 하나뿐인 중간 규칙 노드를 제거한다. 공백 연결은 편평한 `Seq`로 만든다.
+파스 트리에서 AST로 바꿀 때 괄호 `( )` 노드와 자식이 하나뿐인 중간 규칙 노드를 제거한다. 공백 연결은 편평한 `Sequence`로 만든다.
 
 ### 심볼 테이블
 
 ```
-Globals  : name -> { kind: Var | Def, type, span, used: bool }
-Def 정보  : params, ret, callees: set of name      // 호출 그래프의 간선
+Globals  : name -> { kind: Variable | Definition, type, span, used: bool }
+Definition 정보  : params, return_type, callees: set of name      // 호출 그래프의 간선
 Scope    : 함수 본문 안에서는 매개변수 목록을 전역보다 먼저 찾는다
 ```
 
@@ -428,7 +428,7 @@ Scope    : 함수 본문 안에서는 매개변수 목록을 전역보다 먼저
 1. 헤더를 검사한다. 같은 종류의 헤더가 두 번 나오면 E102를 보고한다. `time`과 `unit`의 분자와 분모는 1 이상이고, `time`의 분모는 2의 거듭제곱이며, `tempo`는 4 이상 1000 이하여야 한다. 아니면 E105이다.
 2. 모든 `def`를 먼저 전역 이름 공간에 등록한다(호이스팅). 이름이 중복되면 E103이다.
 3. 각 `def` 본문에서 `Call` 노드를 모아 호출 그래프를 만들고, 깊이 우선 탐색으로 순환을 찾는다. 노드마다 미방문, 방문 중, 방문 완료 세 상태를 두고, 방문 중인 노드로 되돌아가는 간선을 발견하면 E401을 보고한다. 메시지에는 `f -> g -> f`처럼 순환 경로를 적는다.
-4. 문장을 위에서 아래로 처리한다. `Assign`은 우변을 검사한 뒤 이름을 등록한다. `Def`는 매개변수 스코프를 만들어 본문을 검사하고 반환 타입과 비교한다. `Track`은 우변을 검사하고 악기 이름을 확인한다.
+4. 문장을 위에서 아래로 처리한다. `Assign`은 우변을 검사한 뒤 이름을 등록한다. `Definition`는 매개변수 스코프를 만들어 본문을 검사하고 반환 타입과 비교한다. `Track`은 우변을 검사하고 악기 이름을 확인한다.
 5. 이름을 찾을 때마다 `used`를 참으로 표시한다. 마지막에 `used`가 거짓인 정의는 W601, 트랙이 하나도 없으면 W602를 보고한다.
 
 이름을 찾지 못하면 E101이다. 편집 거리가 2 이하인 이름이 있으면 `did you mean 'm1'?`처럼 제안을 붙인다.
@@ -449,15 +449,15 @@ IntervalVal { amount, kind }
 
 | 노드      | 평가 결과                                                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| NoteLit   | NoteEv 하나. start는 0, dur는 unit 곱하기 lenMul, pitch는 MIDI 번호로 변환한 값                                                             |
-| RestLit   | RestEv 하나. dur는 unit 곱하기 lenMul                                                                                                       |
-| Seq       | 항목을 순서대로 이어 붙인다. 각 항목의 start에 현재 오프셋을 더하고, 오프셋에 그 항목의 length를 더한다. BarMark에서는 마디 길이를 검사한다 |
-| Par       | 두 구절의 이벤트를 같은 시작 시각에 합친다. length는 둘 중 큰 값이고, 두 값이 다르면 W603                                                   |
+| NoteLiteral   | NoteEv 하나. start는 0, dur는 unit 곱하기 length, pitch는 MIDI 번호로 변환한 값                                                             |
+| RestLiteral   | RestEv 하나. dur는 unit 곱하기 length                                                                                                       |
+| Sequence       | 항목을 순서대로 이어 붙인다. 각 항목의 start에 현재 오프셋을 더하고, 오프셋에 그 항목의 length를 더한다. BarMark에서는 마디 길이를 검사한다 |
+| Parallel       | 두 구절의 이벤트를 같은 시작 시각에 합친다. length는 둘 중 큰 값이고, 두 값이 다르면 W603                                                   |
 | Repeat    | count를 평가해 1 이상의 정수인지 확인하고(E402), 구절을 n번 이어 붙인다. 이벤트 수가 한도를 넘으면 E403                                     |
 | Transpose | 음 이벤트의 pitch를 이동한다. 쉼표는 그대로 둔다                                                                                            |
-| Group     | 내부 구절의 길이 T와 목표 길이 L(unit 곱하기 lenMul)로 비율 L / T를 구해 모든 start와 dur에 곱한다. length는 L                              |
+| Group     | 내부 구절의 길이 T와 목표 길이 L(unit 곱하기 length)로 비율 L / T를 구해 모든 start와 dur에 곱한다. length는 L                              |
 | Call      | 인자를 평가한 뒤 새 환경에서 본문을 평가한다                                                                                                |
-| Var       | 정의할 때 저장한 값을 쓴다. 값은 변경하지 않는다                                                                                            |
+| Variable       | 정의할 때 저장한 값을 쓴다. 값은 변경하지 않는다                                                                                            |
 | Track     | 구절을 HIR 트랙으로 만들고 악기와 채널을 붙인 뒤 음역, 붙임줄, 트랙 길이를 검사한다                                                         |
 
 MIDI 번호는 다음 식으로 계산한다. 이름별 기본값은 C=0, D=2, E=4, F=5, G=7, A=9, B=11이고 올림표는 +1, 내림표는 -1이다.
@@ -466,7 +466,7 @@ MIDI 번호는 다음 식으로 계산한다. 이름별 기본값은 C=0, D=2, E
 midi = 12 * (octave + 1) + base(letter) + accidental
 ```
 
-검사 범위는 다음과 같다. `Assign` 문장은 트랙에서 쓰이지 않아도 모두 평가해서 오류를 보고한다. `Def`는 호출될 때만 평가하므로 호출되지 않은 함수의 시간, 음역 오류는 보고되지 않는다. 타입 오류는 4단계에서 호출 여부와 상관없이 보고된다.
+검사 범위는 다음과 같다. `Assign` 문장은 트랙에서 쓰이지 않아도 모두 평가해서 오류를 보고한다. `Definition`는 호출될 때만 평가하므로 호출되지 않은 함수의 시간, 음역 오류는 보고되지 않는다. 타입 오류는 4단계에서 호출 여부와 상관없이 보고된다.
 
 ### 조성에 따른 온음계 이조
 
@@ -505,13 +505,13 @@ C 장조의 C4 + 2d(반음 4개)와 A 단조의 A4 + 2d(반음 3개)가 같은 `
 
 모든 시간은 온음표를 1로 하는 Rational로 계산하고, 마지막에 정수 틱으로 바꿀 수 있는지만 검사한다. 부동소수점은 쓰지 않는다.
 
-- 음의 길이는 `unit` 곱하기 `lenMul`이다. `unit`의 기본값은 1/4이다.
+- 음의 길이는 `unit` 곱하기 `length`이다. `unit`의 기본값은 1/4이다.
 - 4분음표당 480틱(PPQ 480)이므로 온음표 하나는 1920틱이다. 틱 변환은 `ticks(r) = r.num * 1920 / r.den`이고, 나누어떨어지지 않으면 E302이다.
 - 검사 대상은 평가 중 만들어지는 모든 `start`와 `dur`이다. 묶음 안에서 생긴 문제는 음마다 보고하지 않고 묶음 노드의 위치에 한 번만 보고한다.
-- 마디 길이 M은 `timeNum / timeDen`이다. 4/4는 1, 3/4는 3/4, 6/8은 3/4, 5/4는 5/4이다.
-- BAR 검사: 구절을 이루는 `Seq`에서 직전 BAR(처음에는 `Seq`의 시작)부터 이번 BAR까지의 길이가 M과 같아야 한다. 구간 길이가 0이면 검사하지 않는다(맨 앞 BAR, 연속한 BAR). 다르면 E301을 BAR 위치에 보고하고 모자라거나 넘치는 길이를 메시지에 적는다.
+- 마디 길이 M은 `timeNumerator / timeDenominator`이다. 4/4는 1, 3/4는 3/4, 6/8은 3/4, 5/4는 5/4이다.
+- BAR 검사: 구절을 이루는 `Sequence`에서 직전 BAR(처음에는 `Sequence`의 시작)부터 이번 BAR까지의 길이가 M과 같아야 한다. 구간 길이가 0이면 검사하지 않는다(맨 앞 BAR, 연속한 BAR). 다르면 E301을 BAR 위치에 보고하고 모자라거나 넘치는 길이를 메시지에 적는다.
 - 트랙 길이 검사: 트랙 전체 길이가 M의 정수배가 아니면 E301을 트랙 식의 시작 위치에 보고한다.
-- BAR 검사는 그 `Seq`의 시작을 마디의 시작으로 본다. 변수나 함수 호출로 가져온 구절 안의 BAR는 그 구절을 만들 때 이미 검사했다.
+- BAR 검사는 그 `Sequence`의 시작을 마디의 시작으로 본다. 변수나 함수 호출로 가져온 구절 안의 BAR는 그 구절을 만들 때 이미 검사했다.
 
 시간 계산 예시는 다음과 같다(`unit 1/4`, `time 4/4`).
 
@@ -591,7 +591,7 @@ Event    = NoteEv { start, dur, pitch, tieNext, origin }
 8단계(하강)가 만든다. 시간이 정수 틱이고 쉼표와 붙임줄이 없다.
 
 ```
-Lir      { ppq: 480, tempo, timeNum, timeDen, tonic, mode, tracks: [LirTrack] }
+Lir      { ppq: 480, tempo, timeNumerator, timeDenominator, tonic, mode, tracks: [LirTrack] }
 LirTrack { instrument, channel, events: [ (tick, channel, pitch, duration) ] }
 ```
 
@@ -610,7 +610,7 @@ SMF 출력기는 선택 사항이다. 구현한다면 LIR을 다음 규칙으로
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | ppq 480                          | 헤더 chunk의 division 480                                                                                                          |
 | tempo T                          | Set Tempo 메타 이벤트, 4분음표당 마이크로초는 60000000 / T (T가 120이면 500000)                                                    |
-| timeNum, timeDen                 | 박자표 메타 이벤트, 분모는 2의 거듭제곱 지수로 기록(분모 4는 2, 분모 8은 3). 분모가 2의 거듭제곱이 아니면 출력기가 지원하지 않는다 |
+| timeNumerator, timeDenominator                 | 박자표 메타 이벤트, 분모는 2의 거듭제곱 지수로 기록(분모 4는 2, 분모 8은 3). 분모가 2의 거듭제곱이 아니면 출력기가 지원하지 않는다 |
 | 트랙의 instrument                | Program Change, 악기표의 GM 프로그램 번호                                                                                          |
 | (tick, channel, pitch, duration) | tick에 Note On, tick + duration에 Note Off. 벨로시티는 80으로 고정                                                                 |
 
@@ -691,7 +691,7 @@ def twice(p: Phrase): Phrase = p p
 track piano = twice(m1 + 2d)
 
 // 변환 후 (show ast-opt)
-Track(piano, Seq[Transpose(Var(m1), +2d), Transpose(Var(m1), +2d)])
+Track(piano, Sequence[Transpose(Variable(m1), +2d), Transpose(Variable(m1), +2d)])
 ```
 
 ### 이조 접기
@@ -907,13 +907,13 @@ t.clef:1:1: error[E005]: this is not a valid program: the file is empty
 # 입력
 track piano = m1 m1+2d
 # 기대 출력 (파스 트리)
-TrackStmt
+TrackStatement
 ├─ IDENT piano
-└─ Par
-   └─ Seq
-      ├─ Item -> Post -> Atom -> IDENT m1
-      └─ Item -> Post
-         ├─ Post -> Atom -> IDENT m1
+└─ Parallel
+   └─ Sequence
+      ├─ Item -> Postfix -> Atom -> IDENT m1
+      └─ Item -> Postfix
+         ├─ Postfix -> Atom -> IDENT m1
          ├─ +
          └─ Atom -> INTERVAL 2d
 
@@ -949,35 +949,35 @@ t.clef:2:1: error[E010]: unexpected 'time', headers must come before statements
 # 입력
 track piano = m1 m1+2d
 # 기대 출력
-Track(piano, Seq[Var(m1), Transpose(Var(m1), +2d)])
+Track(piano, Sequence[Variable(m1), Transpose(Variable(m1), +2d)])
 
 # 입력
 m1 = | C4 E4 |
 # 기대 출력
-Assign(m1, Seq[Bar, Note(C4), Note(E4), Bar])
+Assign(m1, Sequence[Bar, Note(C4), Note(E4), Bar])
 
 # 입력
 m1 = [C4 D4 E4]:1
 # 기대 출력
-Assign(m1, Group(Seq[Note(C4), Note(D4), Note(E4)], 1))
+Assign(m1, Group(Sequence[Note(C4), Note(D4), Note(E4)], 1))
 
 # 입력
 m1 = C4:/2 C4:3/2
 # 기대 출력
-Assign(m1, Seq[Note(C4, 1/2), Note(C4, 3/2)])
+Assign(m1, Sequence[Note(C4, 1/2), Note(C4, 3/2)])
 
 # 입력
 m1 = a+2d*2
 # 기대 출력
-Assign(m1, Repeat(Transpose(Var(a), +2d), 2))
+Assign(m1, Repeat(Transpose(Variable(a), +2d), 2))
 
 # 입력
 m1 = a b & c d
 # 기대 출력
-Assign(m1, Par(Seq[Var(a), Var(b)], Seq[Var(c), Var(d)]))
+Assign(m1, Parallel(Sequence[Variable(a), Variable(b)], Sequence[Variable(c), Variable(d)]))
 ```
 
-AST에는 괄호와 중간 규칙 노드가 없고, 공백 연결은 평탄한 `Seq`이다.
+AST에는 괄호와 중간 규칙 노드가 없고, 공백 연결은 평탄한 `Sequence`이다.
 
 ### 4단계: 이름 해석과 타입 검사 (`--phase sema`)
 
@@ -1213,37 +1213,37 @@ def twice(p: Phrase): Phrase = p p
 m1 = C4 E4
 track piano = twice(m1 + 2d)
 # 기대 출력
-Assign(m1, Seq[Note(C4), Note(E4)])
-Track(piano, Seq[Transpose(Var(m1), +2d), Transpose(Var(m1), +2d)])
+Assign(m1, Sequence[Note(C4), Note(E4)])
+Track(piano, Sequence[Transpose(Variable(m1), +2d), Transpose(Variable(m1), +2d)])
 
 # 입력: 같은 종류의 이조 접기 (show ast-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 2d + 3d
 # 기대 출력
-Assign(m1, Seq[Note(C4), Note(E4), Note(G4), Note(E4)])
-Track(piano, Transpose(Var(m1), +5d))
+Assign(m1, Sequence[Note(C4), Note(E4), Note(G4), Note(E4)])
+Track(piano, Transpose(Variable(m1), +5d))
 
 # 입력: 부호가 다른 반음 이조 (show ast-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 3st - 3st
 # 기대 출력
-Assign(m1, Seq[Note(C4), Note(E4), Note(G4), Note(E4)])
-Track(piano, Var(m1))
+Assign(m1, Sequence[Note(C4), Note(E4), Note(G4), Note(E4)])
+Track(piano, Variable(m1))
 
 # 입력: 종류가 다른 이조는 접지 않는다 (show ast-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 2d + 3st
 # 기대 출력
-Assign(m1, Seq[Note(C4), Note(E4), Note(G4), Note(E4)])
-Track(piano, Transpose(Transpose(Var(m1), +2d), +3st))
+Assign(m1, Sequence[Note(C4), Note(E4), Note(G4), Note(E4)])
+Track(piano, Transpose(Transpose(Variable(m1), +2d), +3st))
 
 # 입력: 인라이닝 뒤에 이조 접기 (show ast-opt)
 def up(p: Phrase): Phrase = p + 2d
 m1 = C4 E4 G4 E4
 track piano = up(m1) + 3d
 # 기대 출력
-Assign(m1, Seq[Note(C4), Note(E4), Note(G4), Note(E4)])
-Track(piano, Transpose(Var(m1), +5d))
+Assign(m1, Sequence[Note(C4), Note(E4), Note(G4), Note(E4)])
+Track(piano, Transpose(Variable(m1), +5d))
 
 # 입력: 붙임줄 병합
 track piano = C4~ C4 E4:2
