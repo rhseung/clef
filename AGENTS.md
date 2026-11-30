@@ -22,3 +22,5 @@ mise run dead      # vulture
 클래스, 함수, 메소드에 한 줄 docstring을 단다. 아주 단순하게 적고, 직접 쓴 주석처럼 짧게 끝낸다. `Args:`, `Returns:`는 쓰지 않는다.
 
 예시는 설명보다 중요하므로 뻔한 곳이 아니면 넣는다. 실행되는 예시는 `>>>`로 쓰고(`import`나 준비 줄 없이 되는 곳), 그 밖은 `Example:` 아래에 `"C10" -> E002`처럼 적는다. `pytest`는 `--doctest-modules`로 `>>>`만 검사한다.
+
+전문 용어는 번역하지 않고 교재의 영어 그대로 쓴다(`item`, `dot`, `nonterminal`, `production rule`, `canonical collection`, `state`, `transition`). "정규 모음", "생산"처럼 옮겨 적지 않는다.
