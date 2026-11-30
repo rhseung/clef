@@ -1,4 +1,4 @@
-"""grammar 파일의 LALR state, table, diagram 보기. 시연용"""
+"""LALR state, table, diagram 보기. 파일이 없으면 Clef grammar. 시연용"""
 
 import argparse
 import html
@@ -8,6 +8,7 @@ from pathlib import Path
 
 from clef.grammar.grammar import EMPTY, Grammar, Production, augmented_grammar
 from clef.grammar.lalr import LALR
+from clef.parser.parser import grammar as clef_grammar
 
 PAGE = """<!doctype html>
 <meta charset="utf-8">
@@ -102,11 +103,14 @@ def main() -> int:
     """인수를 읽어 출력. grammar 파일이 틀리면 2"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("view", choices=list(VIEWS))
-    parser.add_argument("file", type=Path)
+    parser.add_argument("file", type=Path, nargs="?")
     args = parser.parse_args()
 
     try:
-        grammar = parse_grammar(args.file.read_text(encoding="utf-8"))
+        if args.file is None:
+            grammar = clef_grammar()
+        else:
+            grammar = parse_grammar(args.file.read_text(encoding="utf-8"))
     except (OSError, ValueError) as error:
         print(f"{args.file}: error: {error}", file=sys.stderr)
         return 2

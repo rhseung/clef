@@ -53,6 +53,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> ExitCode:
     """컴파일 실행 후 종료 코드 반환"""
     args = parse_args(argv)
+    # 깊이 500의 AST를 재귀로 훑는 단계들이 기본 한도 1000에 걸리지 않게 한다
+    sys.setrecursionlimit(10_000)
     diagnostics = DiagnosticBag()
     output = PIPELINE.run_until(args.source, args.phase, diagnostics)
 

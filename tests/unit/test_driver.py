@@ -32,8 +32,10 @@ def tracked(name: Phase, run: Callable[[int, DiagnosticBag], int] = double) -> S
 
 
 def test_stops_at_requested_stage_and_dumps_its_output() -> None:
-    pipeline = Pipeline.start(Step(Phase.LEXING, double, str)).then(
-        Step(Phase.PARSING, shout, str.upper)
+    pipeline = (
+        Pipeline[int, int]()
+        .then(Step(Phase.LEXING, double, str))
+        .then(Step(Phase.PARSING, shout, str.upper))
     )
     bag = DiagnosticBag()
     assert pipeline.run_until(3, Phase.LEXING, bag) == "6"
@@ -43,7 +45,8 @@ def test_stops_at_requested_stage_and_dumps_its_output() -> None:
 def test_error_stops_before_later_stages_run() -> None:
     calls.clear()
     pipeline = (
-        Pipeline.start(tracked(Phase.LEXING))
+        Pipeline[int, int]()
+        .then(tracked(Phase.LEXING))
         .then(tracked(Phase.PARSING, fail))
         .then(tracked(Phase.SEMANTIC_ANALYSIS))
     )
@@ -53,7 +56,7 @@ def test_error_stops_before_later_stages_run() -> None:
 
 
 def test_stage_past_the_last_step_is_not_implemented() -> None:
-    pipeline = Pipeline.start(Step(Phase.LEXING, double, str))
+    pipeline = Pipeline[int, int]().then(Step(Phase.LEXING, double, str))
     with pytest.raises(NotImplementedError, match="'parse'"):
         pipeline.run_until(1, Phase.PARSING, DiagnosticBag())
 

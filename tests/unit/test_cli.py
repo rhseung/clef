@@ -21,7 +21,7 @@ def test_usage_and_unreadable_file_exit_with_2() -> None:
 
 
 def test_crash_prints_one_line_and_exits_with_1() -> None:
-    result = run("--phase", "parse", "examples/canon.clef")
+    result = run("--phase", "sema", "examples/canon.clef")
     assert result.returncode == 1
     assert result.stdout == ""
     assert result.stderr.startswith("clef: internal compiler error:")

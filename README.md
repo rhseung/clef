@@ -22,7 +22,7 @@ mise run setup
 | `--phase` | 출력 | 동작 |
 | --------- | ---- | ---- |
 | `lex` | 토큰 | O |
-| `parse` | 파스 트리 | X |
+| `parse` | 파스 트리 | O |
 | `sema` | 이름과 타입 목록 | X |
 | `ir` | IR | X |
 
