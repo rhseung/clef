@@ -72,7 +72,7 @@ Nov 16, 2026 @류현승
 
 `sema`가 평가 단계까지 도는 이유는 마디 길이, 음역, 붙임줄 같은 의미 오류를 평가기가 찾기 때문이다.
 
-시연용 선택 옵션은 `--emit ast|ast-opt|hir|hir-opt`(`--phase` 대신 내부 단계를 본다), `-O0`, `-o <출력.mid>`이다.
+시연용 선택 옵션은 `--emit ast|ast-opt|hir|hir-opt`(`--phase` 대신 내부 단계를 본다), `-O0`, `-o <출력.mid>`이다. `--emit states|table|automaton`은 LALR state, ACTION/GOTO table, diagram(HTML)을 출력한다. 입력 파일은 `.clef`가 아니라 한 줄에 production 하나인 grammar 파일(`examples/grammars/`)이고, 생략하면 Clef 문법을 쓴다.
 
 ## 어휘 규칙
 
