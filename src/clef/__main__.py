@@ -1,16 +1,12 @@
 import argparse
 import sys
-from collections.abc import Callable
 from enum import IntEnum
 from pathlib import Path
 from types import TracebackType
 
 from clef.common.span import SourceFile
 from clef.diagnostics import DiagnosticBag
-from clef.driver import PIPELINE, Emit, Phase
-from clef.emit.grammar import format_diagram, format_states, format_table
-from clef.grammar.lalr import LALR
-from clef.grammar.reader import parse_grammar
+from clef.driver import PIPELINE, Phase
 
 
 class ExitCode(IntEnum):
@@ -25,14 +21,6 @@ class ExitCode(IntEnum):
     CRASH = 1
     # 잘못된 사용이나 읽을 수 없는 파일은 argparse가 직접 2로 끝냄
     ERROR = 2
-
-
-# 입력이 .clef가 아니라 grammar 파일이라 pipeline을 거치지 않는 --emit
-GRAMMAR_VIEWS: dict[Emit, Callable[[LALR], str]] = {
-    Emit.STATES: format_states,
-    Emit.TABLE: format_table,
-    Emit.AUTOMATON: format_diagram,
-}
 
 
 def read_source(name: str) -> SourceFile:
@@ -55,38 +43,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ["--phase", "lex", "a.clef"] -> phase=Phase.LEXING, source=SourceFile
     """
     parser = argparse.ArgumentParser(prog="clef", allow_abbrev=False, color=False)
-    target = parser.add_mutually_exclusive_group(required=True)
-    target.add_argument("--phase", type=Phase, choices=list(Phase))
-    target.add_argument("--emit", type=Emit, choices=list(Emit))
+    parser.add_argument("--phase", type=Phase, choices=list(Phase), required=True)
     parser.add_argument("-O", dest="opt", choices=["0", "1"], default="1")
     parser.add_argument("-o", dest="out", type=Path)
     parser.add_argument("source", type=read_source)
     return parser.parse_args(argv)
 
 
-def show_grammar(view: Callable[[LALR], str], source: SourceFile) -> ExitCode:
-    """grammar 파일의 LALR automaton 출력
-
-    Example:
-        ./run.sh --emit table examples/grammars/expr.txt
-    """
-    try:
-        grammar = parse_grammar(source.text)
-    except ValueError as error:
-        print(f"{source.name}: error: {error}", file=sys.stderr)
-        return ExitCode.ERROR
-    print(view(LALR.of(grammar)))
-    return ExitCode.OK
-
-
 def main(argv: list[str] | None = None) -> ExitCode:
     """컴파일 실행 후 종료 코드 반환"""
     args = parse_args(argv)
-    if args.emit in GRAMMAR_VIEWS:
-        return show_grammar(GRAMMAR_VIEWS[args.emit], args.source)
-
     diagnostics = DiagnosticBag()
-    output = PIPELINE.run_until(args.source, args.phase or args.emit, diagnostics)
+    output = PIPELINE.run_until(args.source, args.phase, diagnostics)
 
     shown, hidden = diagnostics.capped()
     for diagnostic in shown:

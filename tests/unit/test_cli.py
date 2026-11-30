@@ -15,7 +15,7 @@ def test_usage_and_unreadable_file_exit_with_2() -> None:
         ["examples/canon.clef"],
         ["--phase", "lex", "nofile"],
         ["--phase", "ast", "examples/canon.clef"],
-        ["--phase", "lex", "--emit", "ast", "examples/canon.clef"],
+        ["--emit", "ast", "examples/canon.clef"],
     ]:
         assert run(*args).returncode == 2, args
 

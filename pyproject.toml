@@ -21,14 +21,14 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.pyrefly]
 preset = "strict"
-project-includes = ["src", "tests"]
+project-includes = ["src", "tests", "tools"]
 
 [tool.pytest.ini_options]
 testpaths = ["src", "tests"]
 addopts = "--doctest-modules"
 
 [tool.vulture]
-paths = ["src", "tests"]
+paths = ["src", "tests", "tools"]
 min_confidence = 80
 
 [dependency-groups]

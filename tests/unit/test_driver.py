@@ -4,7 +4,7 @@ import pytest
 
 from clef.common.span import SourceFile, Span
 from clef.diagnostics import Code, DiagnosticBag
-from clef.driver import PIPELINE, Emit, Phase, Pipeline, Step
+from clef.driver import PIPELINE, Phase, Pipeline, Step
 
 
 def double(value: int, _: DiagnosticBag) -> int:
@@ -20,12 +20,10 @@ def shout(value: int, _: DiagnosticBag) -> str:
     return f"{value}!"
 
 
-calls: list[Phase | Emit] = []
+calls: list[Phase] = []
 
 
-def tracked(
-    name: Phase | Emit, run: Callable[[int, DiagnosticBag], int] = double
-) -> Step[int, int]:
+def tracked(name: Phase, run: Callable[[int, DiagnosticBag], int] = double) -> Step[int, int]:
     def step(value: int, diagnostics: DiagnosticBag) -> int:
         calls.append(name)
         return run(value, diagnostics)
@@ -47,10 +45,10 @@ def test_error_stops_before_later_stages_run() -> None:
     pipeline = (
         Pipeline.start(tracked(Phase.LEXING))
         .then(tracked(Phase.PARSING, fail))
-        .then(tracked(Emit.AST))
+        .then(tracked(Phase.SEMANTIC_ANALYSIS))
     )
     bag = DiagnosticBag()
-    assert pipeline.run_until(1, Emit.AST, bag) is None
+    assert pipeline.run_until(1, Phase.SEMANTIC_ANALYSIS, bag) is None
     assert calls == [Phase.LEXING, Phase.PARSING]
 
 

@@ -22,22 +22,6 @@ class Phase(StrEnum):
     IR = "ir"
 
 
-class Emit(StrEnum):
-    """--emit으로 보는 중간 결과
-
-    Example:
-        ./run.sh --emit ast-opt a.clef
-    """
-
-    STATES = "states"
-    TABLE = "table"
-    AUTOMATON = "automaton"
-    AST = "ast"
-    OPTIMIZED_AST = "ast-opt"
-    HIR = "hir"
-    OPTIMIZED_HIR = "hir-opt"
-
-
 @dataclass(frozen=True, slots=True)
 class Step[I, O]:
     """단계 하나. 실행 함수와 결과를 출력 문자열로 바꾸는 함수
@@ -46,7 +30,7 @@ class Step[I, O]:
         Step(Phase.LEXING, lex, format_tokens)
     """
 
-    name: Phase | Emit
+    name: Phase
     run: Callable[[I, DiagnosticBag], O]
     dump: Callable[[O], str]
 
@@ -70,7 +54,7 @@ class Pipeline[I, O]:
         """다음 단계를 붙인 새 파이프라인"""
         return Pipeline((*self.steps, step))
 
-    def run_until(self, value: I, stop: Phase | Emit, diagnostics: DiagnosticBag) -> str | None:
+    def run_until(self, value: I, stop: Phase, diagnostics: DiagnosticBag) -> str | None:
         """stop 단계까지 실행하고 그 결과를 출력 문자열로 반환. 오류가 있으면 None
 
         Example:
