@@ -177,41 +177,41 @@ length    = ":" ( INT | "/" INT | INT "/" INT )
 
 ### BNF
 
-EBNF의 반복과 선택을 풀어 쓰고, 한 줄을 한 단위로 보도록 바꾼 문법이다. 대문자는 터미널이고 첫 글자만 대문자인 이름은 논터미널이다. `ε`은 빈 생산이다. 터미널 이름은 토큰 종류와 같고 `CALL_LP`만 예외이다. 이는 아래 파싱 방법에서 설명한다.
+EBNF의 반복과 선택을 풀어 쓰고, 한 줄을 한 단위로 보도록 바꾼 문법이다. 글자가 정해진 터미널은 그 글자(`+`, `time`, `(`)로 적고, 글자가 정해지지 않은 터미널(`IDENT`, `NOTE`, `PITCHCLASS`, `INT`, `INTERVAL`, `NEWLINE`)은 토큰 종류로 적는다. 첫 글자만 대문자인 이름 가운데 `Note`, `Interval`, `Phrase`, `Int`는 타입 키워드 터미널이고 나머지는 논터미널이다. 마디선 터미널 `|`는 BNF의 선택 기호와 구별하려고 이 BNF에서만 `"|"`로 적는다. `ε`은 빈 생산이다. `CALL_LP`는 글자가 `(`이지만 `(`와 다른 터미널이며 아래 파싱 방법에서 설명한다. `ERROR`와 입력 끝 `$`도 터미널이다.
 
 ```
 Program   -> Lines
 Lines     -> Lines Line | ε
 Line      -> Header NEWLINE | Stmt NEWLINE | ERROR NEWLINE
 
-Header    -> KW_TIME INT SLASH INT
-           | KW_KEY PITCHCLASS | KW_KEY PITCHCLASS KW_MAJOR | KW_KEY PITCHCLASS KW_MINOR
-           | KW_TEMPO INT
-           | KW_UNIT INT SLASH INT
+Header    -> time INT / INT
+           | key PITCHCLASS | key PITCHCLASS major | key PITCHCLASS minor
+           | tempo INT
+           | unit INT / INT
 
-Stmt      -> IDENT EQ Expr
-           | KW_DEF IDENT Lp Params RPAREN COLON Type EQ Expr
-           | KW_TRACK IDENT EQ Expr
-Lp        -> LPAREN | CALL_LP
+Stmt      -> IDENT = Expr
+           | def IDENT Lp Params ) : Type = Expr
+           | track IDENT = Expr
+Lp        -> ( | CALL_LP
 Params    -> ε | ParamList
-ParamList -> Param | ParamList COMMA Param
-Param     -> IDENT COLON Type
-Type      -> KW_NOTE | KW_INTERVAL | KW_PHRASE | KW_INT
+ParamList -> Param | ParamList , Param
+Param     -> IDENT : Type
+Type      -> Note | Interval | Phrase | Int
 
 Expr      -> Par
-Par       -> Par AMP Seq | Seq
+Par       -> Par & Seq | Seq
 Seq       -> Seq Item | Item
-Item      -> BAR | Post
-Post      -> Post PLUS Atom | Post MINUS Atom | Post STAR Atom | Atom
-Atom      -> NOTE | NOTE Length | NOTE TIE | NOTE Length TIE
-           | REST | REST Length
-           | IDENT | IDENT CALL_LP Args RPAREN
+Item      -> "|" | Post
+Post      -> Post + Atom | Post - Atom | Post * Atom | Atom
+Atom      -> NOTE | NOTE Length | NOTE ~ | NOTE Length ~
+           | _ | _ Length
+           | IDENT | IDENT CALL_LP Args )
            | INT | INTERVAL
-           | LPAREN Expr RPAREN
-           | LBRACKET Expr RBRACKET Length
-Length    -> COLON INT | COLON SLASH INT | COLON INT SLASH INT
+           | ( Expr )
+           | [ Expr ] Length
+Length    -> : INT | : / INT | : INT / INT
 Args      -> ε | ArgList
-ArgList   -> Expr | ArgList COMMA Expr
+ArgList   -> Expr | ArgList , Expr
 ```
 
 길이의 분자와 분모는 1 이상이어야 한다. `C4:0`과 `C4:/0`은 E012이다. 식의 AST 깊이가 500을 넘으면 E013이다. 두 검사가 없으면 0으로 나누기와 stack overflow가 컴파일러 고장(종료 코드 1)이 된다.
@@ -237,14 +237,14 @@ ArgList   -> Expr | ArgList COMMA Expr
 - 길이 접미사 `:n`은 `unit`의 n배, `:/n`은 1/n배, `:m/n`은 m/n배이다. 예를 들어 `unit 1/4`에서 `C4:3/2`는 점 4분음표이다.
 - 한 줄에 문장 하나를 쓴다. 줄바꿈은 `(` 안과 `[` 안에서만 허용한다.
 - `track`의 첫 이름은 악기 이름이다. 악기 이름인지는 파서가 아니라 의미 분석이 검사한다(E104).
-- BAR는 `item`이지 `atom`이 아니다. 따라서 BAR 바로 뒤에 `+`, `-`, `*`가 올 수 없다.
+- `|`는 `item`이지 `atom`이 아니다. 따라서 `|` 바로 뒤에 `+`, `-`, `*`가 올 수 없다.
 - `[ ... ]` 묶음은 반드시 뒤에 길이 접미사를 붙여야 한다. 묶음 안에는 BAR를 쓸 수 없다(E306, 의미 분석에서 보고).
 
 ### 파싱 방법
 
 LALR(1) 표를 쓰는 LR 파서이다. 표는 위 BNF로 LR(1) 항목 집합을 만들고 core가 같은 상태를 합쳐 얻는다. 생성기를 쓰지 않고 직접 만든다.
 
-- `item`의 시작 토큰 집합은 BAR, NOTE, REST, IDENT, INT, INTERVAL, `(`, `[`이다. `seq`가 끝나는 토큰은 NEWLINE, EOF, `&`, `)`, `]`, `,`이다.
+- `item`의 시작 토큰 집합은 `|`, NOTE, `_`, IDENT, INT, INTERVAL, `(`, `[`이다. `seq`가 끝나는 토큰은 NEWLINE, EOF, `&`, `)`, `]`, `,`이다.
 - 함수 호출과 괄호 묶음은 다음 토큰만으로는 구분할 수 없다. `m1 (m1+2d)`는 두 항목의 연결이고 `f(m1)`는 호출이다. 따라서 토큰에 `space_before`(바로 앞에 공백이 있었는지) 필드가 필요하다. 렉서는 두 경우 모두 LPAREN을 낸다. 파서가 터미널을 고를 때 IDENT 바로 뒤에 있고 `space_before`가 없는 `(`만 `CALL_LP`로 바꿔 읽는다.
 - 헤더가 문장보다 앞에 와야 한다는 규칙은 문법이 아니라 `Line` 생산을 줄이는 시점의 동작에서 검사한다. 위반하면 E010을 보고하고 그 줄을 버린다. 헤더 구간과 문장 구간을 문법에서 나누면 오류 복구용 생산과 충돌하기 때문이다.
 - 오류 복구는 `Line -> ERROR NEWLINE` 생산과 패닉 모드이다. 오류를 만나면 스택에서 `ERROR`를 받을 수 있는 상태까지 팝하고, 입력에서 NEWLINE을 만날 때까지 토큰을 버린 뒤 다음 줄부터 다시 파싱한다.
@@ -908,14 +908,14 @@ t.clef:1:1: error[E005]: this is not a valid program: the file is empty
 track piano = m1 m1+2d
 # 기대 출력 (파스 트리)
 TrackStmt
-+- IDENT piano
-+- Par
-   +- Seq
-      +- Item -> Post -> Atom -> IDENT m1
-      +- Item -> Post
-         +- Post -> Atom -> IDENT m1
-         +- PLUS
-         +- Atom -> INTERVAL 2d
+├─ IDENT piano
+└─ Par
+   └─ Seq
+      ├─ Item -> Post -> Atom -> IDENT m1
+      └─ Item -> Post
+         ├─ Post -> Atom -> IDENT m1
+         ├─ +
+         └─ Atom -> INTERVAL 2d
 
 # 입력
 track a = m1 +
