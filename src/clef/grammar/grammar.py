@@ -24,7 +24,7 @@ class Production:
 
         Example:
             str(Production("E", ("E", "+", "T"))) = "E -> E + T"
-            str(Production("Params", ())) = "Params -> ε"
+            str(Production("Parameters", ())) = "Parameters -> ε"
         """
         return f"{self.head} -> {' '.join(self.body) or EMPTY}"
 

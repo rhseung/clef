@@ -27,7 +27,7 @@ class LRItem(ABC):
         """dot 바로 뒤의 symbol. dot이 끝이면 None
 
         Example:
-            [Post -> Post • + Atom] -> "+"
+            [Postfix -> Postfix • + Atom] -> "+"
         """
         body = grammar.productions[self.lr0.production].body
         return body[self.lr0.dot] if self.lr0.dot < len(body) else None
@@ -36,7 +36,7 @@ class LRItem(ABC):
         """[A -> α • B β]의 β
 
         Example:
-            [Post -> • Post + Atom] -> ("+", "Atom")
+            [Postfix -> • Postfix + Atom] -> ("+", "Atom")
         """
         return grammar.productions[self.lr0.production].body[self.lr0.dot + 1 :]
 
@@ -44,7 +44,7 @@ class LRItem(ABC):
         """공식 표기
 
         Example:
-            LR0Item(1, 2).describe(grammar) = "Post -> Post + • Atom"
+            LR0Item(1, 2).describe(grammar) = "Postfix -> Postfix + • Atom"
         """
         production = grammar.productions[self.lr0.production]
         body = list(production.body)
@@ -57,8 +57,8 @@ class LR0Item(LRItem):
     """LR(0) item
 
     Example:
-        Grammar에서 Post -> Post + Atom이 1번 production일 때
-        LR0Item(production=1, dot=1) = Post -> Post • + Atom
+        Grammar에서 Postfix -> Postfix + Atom이 1번 production일 때
+        LR0Item(production=1, dot=1) = Postfix -> Postfix • + Atom
     """
 
     production: int
@@ -76,7 +76,7 @@ class LR1Item(LR0Item):
     """LR(1) item
 
     Example:
-        LR1Item(production=1, dot=1, lookahead="$") = [Post -> Post • + Atom, $]
+        LR1Item(production=1, dot=1, lookahead="$") = [Postfix -> Postfix • + Atom, $]
     """
 
     lookahead: str
@@ -104,7 +104,7 @@ class LR1Item(LR0Item):
         """공식 표기
 
         Example:
-            LR1Item(1, 2, "$").describe(grammar) = "[Post -> Post + • Atom, $]"
+            LR1Item(1, 2, "$").describe(grammar) = "[Postfix -> Postfix + • Atom, $]"
         """
         return f"[{self.lr0.describe(grammar)}, {self.lookahead}]"
 

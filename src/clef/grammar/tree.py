@@ -46,7 +46,7 @@ class TreeSemantics[T](Semantics[T, Tree[T]]):
     """parse tree를 만드는 semantic action
 
     Example:
-        TreeSemantics(frozenset({"Lines", "Seq"}))
+        TreeSemantics(frozenset({"Lines", "Sequence"}))
     """
 
     # 평평하게 이어 붙일 left recursion의 nonterminal. 안 그러면 tree 깊이가 항목 수가 됨
@@ -62,7 +62,7 @@ class TreeSemantics[T](Semantics[T, Tree[T]]):
         """새 Node. flatten에 있는 head면 첫 child에 이어 붙임
 
         Example:
-            Seq -> Seq Item: Node("Seq", [a, b]) + c = Node("Seq", [a, b, c])
+            Sequence -> Sequence Item: Node("Sequence", [a, b]) + c = Node("Sequence", [a, b, c])
         """
         match values:
             case [Node(head=head) as first, *rest] if (
