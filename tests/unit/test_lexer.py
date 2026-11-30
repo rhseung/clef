@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 
 from clef.common.span import SourceFile
 from clef.diagnostics import Code, DiagnosticBag
-from clef.emit.lex import format_tokens
+from clef.format.lex import format_tokens
 from clef.lexer.lexer import MAX_INT, lex
 from clef.lexer.token import Eof, Token
 

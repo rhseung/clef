@@ -5,7 +5,7 @@ from typing import Any
 
 from clef.common.span import SourceFile
 from clef.diagnostics import DiagnosticBag
-from clef.emit.lex import format_tokens
+from clef.format.lex import format_tokens
 from clef.lexer.lexer import lex
 
 
