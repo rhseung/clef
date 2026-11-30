@@ -19,6 +19,7 @@ def pattern[T: Token](source: Regex | str) -> Callable[[type[T]], type[T]]:
     """
 
     def register(token: type[T]) -> type[T]:
+        """RULES에 추가"""
         match source:
             case str():
                 token.spelling = source

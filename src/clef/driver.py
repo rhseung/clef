@@ -50,9 +50,11 @@ class Pipeline[I, O]:
 
     @staticmethod
     def start[A, B](step: Step[A, B]) -> Pipeline[A, B]:
+        """첫 단계로 파이프라인 시작"""
         return Pipeline((step,))
 
     def then[N](self, step: Step[O, N]) -> Pipeline[I, N]:
+        """다음 단계를 붙인 새 파이프라인"""
         return Pipeline((*self.steps, step))
 
     def run_until(self, value: I, stop: Stage, diagnostics: DiagnosticBag) -> str | None:
