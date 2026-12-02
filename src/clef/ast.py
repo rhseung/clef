@@ -1,3 +1,4 @@
+from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import StrEnum
 from fractions import Fraction
@@ -34,7 +35,7 @@ class Node:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ExpressionNode(Node):
+class ExpressionNode(Node, ABC):
     """식 node. depth와 size를 만들 때 계산
 
     Example:
@@ -59,6 +60,14 @@ class ExpressionNode(Node):
             C4 + 2d -> (C4, 2d)
         """
         return ()
+
+    @abstractmethod
+    def describe(self) -> str:
+        """SPEC의 AST 표기
+
+        Example:
+            C4 + 2d -> Transpose(Note(C4), +2d)
+        """
 
 
 def _wrap(child: Expression, level: int) -> str:
@@ -111,6 +120,18 @@ class NoteLiteral(ExpressionNode):
         """Clef 소스 표기"""
         return f"{self.name}{length_suffix(self.length)}{'~' if self.tie else ''}"
 
+    @override
+    def describe(self) -> str:
+        """Example:
+        C4:/2~ -> Note(C4, 1/2, tie)
+        """
+        parts = [self.name]
+        if self.length != 1:
+            parts.append(str(self.length))
+        if self.tie:
+            parts.append("tie")
+        return f"Note({', '.join(parts)})"
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RestLiteral(ExpressionNode):
@@ -127,6 +148,13 @@ class RestLiteral(ExpressionNode):
         """Clef 소스 표기"""
         return f"_{length_suffix(self.length)}"
 
+    @override
+    def describe(self) -> str:
+        """Example:
+        _:2 -> Rest(2)
+        """
+        return "Rest" if self.length == 1 else f"Rest({self.length})"
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class IntLiteral(ExpressionNode):
@@ -142,6 +170,13 @@ class IntLiteral(ExpressionNode):
     def __str__(self) -> str:
         """Clef 소스 표기"""
         return str(self.value)
+
+    @override
+    def describe(self) -> str:
+        """Example:
+        3 -> 3
+        """
+        return str(self)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -160,6 +195,13 @@ class IntervalLiteral(ExpressionNode):
         """Clef 소스 표기"""
         return f"{self.size_}{self.unit}"
 
+    @override
+    def describe(self) -> str:
+        """Example:
+        2d -> 2d
+        """
+        return str(self)
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Variable(ExpressionNode):
@@ -175,6 +217,13 @@ class Variable(ExpressionNode):
     def __str__(self) -> str:
         """Clef 소스 표기"""
         return self.name
+
+    @override
+    def describe(self) -> str:
+        """Example:
+        m1 -> Variable(m1)
+        """
+        return f"Variable({self.name})"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -198,6 +247,14 @@ class Call(ExpressionNode):
         """Clef 소스 표기"""
         return f"{self.name}({', '.join(map(str, self.arguments))})"
 
+    @override
+    def describe(self) -> str:
+        """Example:
+        f(m1) -> Call(f, [Variable(m1)])
+        """
+        arguments = ", ".join(argument.describe() for argument in self.arguments)
+        return f"Call({self.name}, [{arguments}])"
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BarMark(ExpressionNode):
@@ -213,6 +270,13 @@ class BarMark(ExpressionNode):
     def __str__(self) -> str:
         """Clef 소스 표기"""
         return "|"
+
+    @override
+    def describe(self) -> str:
+        """Example:
+        | -> Bar
+        """
+        return "Bar"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -235,6 +299,13 @@ class Sequence(ExpressionNode):
     def __str__(self) -> str:
         """Clef 소스 표기"""
         return " ".join("|" if isinstance(i, BarMark) else _wrap(i, 3) for i in self.items)
+
+    @override
+    def describe(self) -> str:
+        """Example:
+        C4 E4 -> Sequence[Note(C4), Note(E4)]
+        """
+        return f"Sequence[{', '.join(item.describe() for item in self.items)}]"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -259,6 +330,13 @@ class Parallel(ExpressionNode):
     def __str__(self) -> str:
         """Clef 소스 표기"""
         return f"{_wrap(self.left, 1)} & {_wrap(self.right, 2)}"
+
+    @override
+    def describe(self) -> str:
+        """Example:
+        m1 & m2 -> Parallel(Variable(m1), Variable(m2))
+        """
+        return f"Parallel({self.left.describe()}, {self.right.describe()})"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -286,6 +364,14 @@ class Transpose(ExpressionNode):
         op = "+" if self.sign > 0 else "-"
         return f"{_wrap(self.operand, 3)} {op} {_wrap(self.amount, 4)}"
 
+    @override
+    def describe(self) -> str:
+        """Example:
+        m1 + 2d -> Transpose(Variable(m1), +2d)
+        """
+        operator = "+" if self.sign > 0 else "-"
+        return f"Transpose({self.operand.describe()}, {operator}{self.amount.describe()})"
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Repeat(ExpressionNode):
@@ -310,6 +396,13 @@ class Repeat(ExpressionNode):
         """Clef 소스 표기"""
         return f"{_wrap(self.operand, 3)} * {_wrap(self.count, 4)}"
 
+    @override
+    def describe(self) -> str:
+        """Example:
+        m1 * 4 -> Repeat(Variable(m1), 4)
+        """
+        return f"Repeat({self.operand.describe()}, {self.count.describe()})"
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Group(ExpressionNode):
@@ -331,6 +424,13 @@ class Group(ExpressionNode):
     def __str__(self) -> str:
         """Clef 소스 표기"""
         return f"[{self.body}]{length_suffix(self.length) or ':1'}"
+
+    @override
+    def describe(self) -> str:
+        """Example:
+        [C4 E4]:1 -> Group(Sequence[Note(C4), Note(E4)], 1)
+        """
+        return f"Group({self.body.describe()}, {self.length})"
 
 
 type Expression = (
@@ -457,6 +557,12 @@ class Assign(Node):
         """Clef 소스 표기"""
         return f"{self.name} = {self.expression}"
 
+    def describe(self) -> str:
+        """Example:
+        m1 = C4 -> Assign(m1, Note(C4))
+        """
+        return f"Assign({self.name}, {self.expression.describe()})"
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Definition(Node):
@@ -478,6 +584,15 @@ class Definition(Node):
         parameters = ", ".join(map(str, self.parameters))
         return f"def {self.name}({parameters}): {self.return_type} = {self.body}"
 
+    def describe(self) -> str:
+        """Example:
+        def f(p: Phrase): Phrase = p -> Definition(f, [p: Phrase], Phrase, Variable(p))
+        """
+        parameters = ", ".join(map(str, self.parameters))
+        return (
+            f"Definition({self.name}, [{parameters}], {self.return_type}, {self.body.describe()})"
+        )
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class TrackStatement(Node):
@@ -495,6 +610,12 @@ class TrackStatement(Node):
     def __str__(self) -> str:
         """Clef 소스 표기"""
         return f"track {self.instrument} = {self.expression}"
+
+    def describe(self) -> str:
+        """Example:
+        track piano = m1 -> Track(piano, Variable(m1))
+        """
+        return f"Track({self.instrument}, {self.expression.describe()})"
 
 
 type Statement = Assign | Definition | TrackStatement
@@ -515,3 +636,7 @@ class Program:
     def __str__(self) -> str:
         """Clef 소스 표기"""
         return "".join(f"{line}\n" for line in (*self.headers, *self.statements))
+
+    def describe(self) -> str:
+        """statement마다 한 줄"""
+        return "\n".join(statement.describe() for statement in self.statements)
