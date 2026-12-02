@@ -1,0 +1,9 @@
+// 타입은 맞고 음악이 틀림: E301, E303, E304
+time 4/4
+key C
+
+m1 = | C4 E4 G4 |
+high = G6 A6 B6 C7
+track piano = m1 C4
+track flute = high + 1d
+track cello = C3:2~ D3:2

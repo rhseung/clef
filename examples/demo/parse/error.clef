@@ -1,0 +1,5 @@
+// E010 둘과 E011. 줄마다 복구해서 모두 나옴
+m1 = C4 E4 G4 E4
+track piano = m1 +
+track flute = * 2
+track cello = (m1 m1

@@ -1,0 +1,7 @@
+// E104, E101, E201, E203
+def up(p: Phrase, i: Interval): Phrase = p + i
+m1 = C4 E4 G4 E4
+track pino = m1
+track piano = m2 m1
+track flute = m1 + C4
+track cello = up(m1)

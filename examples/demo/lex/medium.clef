@@ -1,0 +1,10 @@
+// header, key, interval(d, st), tie, 쉼표, group, 함수
+time 3/4
+key F# minor
+tempo 96
+unit 1/8
+
+def echo(p: Phrase, i: Interval): Phrase = p p+i
+motif = F#4:2 A4 C#5:3/2 B4:/2 A4:/2~ A4:/2
+track flute = echo(motif, 2d) & _:12
+track cello = [F#2 C#3 F#3]:6 (F#2:6 - 2st) * 1

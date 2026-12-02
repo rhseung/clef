@@ -1,0 +1,14 @@
+// &가 가장 낮음: (a b) & (c d). twice(a)는 호출, a (b)는 연결
+time 4/4
+key G
+
+def twice(p: Phrase): Phrase = p*2
+a = G4 B4
+b = D5 B4
+c = G3:2
+d = D3:2
+track piano = a b & c d
+track guitar = twice(a) (
+  [G3 B3 D4]:4
+  a (b)
+)

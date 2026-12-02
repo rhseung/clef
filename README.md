@@ -19,12 +19,14 @@ mise run setup
 ./run.sh --phase lex examples/canon.clef
 ```
 
-| `--phase` | 출력 | 동작 |
-| --------- | ---- | ---- |
-| `lex` | 토큰 | O |
-| `parse` | 파스 트리 | O |
-| `sema` | 이름과 타입 목록 | X |
-| `ir` | IR | X |
+| `--phase` | 출력 |
+| --------- | ---- |
+| `lex` | 토큰 |
+| `parse` | 파스 트리 |
+| `sema` | 이름과 타입 목록 |
+| `ir` | IR |
+
+`-O0`을 붙이면 최적화를 끄고, IR은 같습니다. 오류는 `file:line:column: error[CODE]: message` 한 줄로 stderr에 출력하며 code의 목록은 [docs/errors.md](docs/errors.md)에 있습니다.
 
 | 종료 코드 | 뜻 |
 | --------- | -- |
@@ -34,15 +36,21 @@ mise run setup
 
 ## 중간 결과 확인
 
-`tools/show.py`는 grammar 파일을 읽어 LALR state, table, diagram을 출력합니다.
+`tools/show.py`는 Clef 파일의 AST와 HIR, grammar 파일의 LALR state, table, diagram을 출력합니다.
 
 ```sh
+uv run tools/show.py ast examples/program-p.clef
+uv run tools/show.py hir-opt examples/program-p.clef
 uv run tools/show.py table examples/grammars/else.txt
 uv run tools/show.py automaton examples/grammars/expr.txt > lalr.html
 ```
 
 | 첫 번째 인자 | 출력 |
 | ------------ | ---- |
+| `ast` | AST |
+| `ast-opt` | inlining과 transpose folding을 거친 AST |
+| `hir` | 최적화한 AST를 평가한 HIR |
+| `hir-opt` | tie와 쉼표를 합친 HIR |
 | `states` | state별 item |
 | `table` | ACTION/GOTO table |
 | `automaton` | diagram과 table을 담은 HTML. 브라우저에서 열며 인터넷 연결이 필요합니다. |
@@ -55,3 +63,12 @@ uv run tools/show.py automaton examples/grammars/expr.txt > lalr.html
 | `reduce.txt` | reduce/reduce |
 
 grammar 파일에는 한 줄에 production을 하나씩 적습니다(`E -> E + T`). 첫 줄의 head가 start symbol입니다.
+
+## 예제
+
+`examples/demo/<phase>/`에 phase마다 `easy.clef`, `medium.clef`, `error.clef`가 있습니다.
+
+```sh
+./run.sh --phase ir examples/demo/ir/medium.clef
+./run.sh --phase sema examples/demo/sema/error.clef
+```

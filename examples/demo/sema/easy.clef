@@ -1,0 +1,4 @@
+// 이름마다 타입이 붙음
+a = C4 C4 G4 G4 | A4 A4 G4:2 |
+b = F4 F4 E4 E4 | D4 D4 C4:2 |
+track piano = a b

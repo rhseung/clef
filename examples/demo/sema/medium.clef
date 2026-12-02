@@ -1,0 +1,12 @@
+// 함수, interval 변수, 정수 변수. Note는 Phrase 자리에 쓸 수 있음
+time 3/4
+key G
+
+def up(p: Phrase, i: Interval): Phrase = p + i
+def waltz(root: Note): Phrase = root (root+2d root+4d)*1
+step = 1d
+times = 2
+bar1 = waltz(G3)
+tune = B4:2 D5 | up(B4:2 D5, step) |
+track guitar = bar1 * times
+track flute = tune

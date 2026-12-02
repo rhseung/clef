@@ -1,0 +1,2 @@
+// note, 마디선, length가 token으로 나뉨
+track piano = C4 D4 E4 F4 | G4:4 |

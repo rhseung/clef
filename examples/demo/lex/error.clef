@@ -1,0 +1,4 @@
+// E001, E002, E003. 오류가 난 token을 버리고 계속 읽음
+m1 = C4 E4 $ G4
+m2 = C10 E4
+track piano = m1 + 2x

@@ -1,0 +1,9 @@
+// inlining, transpose folding, 셋잇단음표의 tick, tie 합치기, &
+time 4/4
+key D
+tempo 72
+
+def up(p: Phrase, i: Interval): Phrase = p + i
+theme = F#4 E4 D4:2~ | D4 [E4 F#4 G4]:1 A4:2 |
+track violin = theme up(up(theme, 1d), 1d)
+track cello = (D3:4 & A3:4) _:4 D3:8
