@@ -6,7 +6,7 @@ from types import TracebackType
 
 from clef.common.span import SourceFile
 from clef.diagnostics import DiagnosticBag
-from clef.driver import PIPELINE, Phase
+from clef.driver import Phase, build_pipeline
 
 
 class ExitCode(IntEnum):
@@ -45,7 +45,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="clef", allow_abbrev=False, color=False)
     parser.add_argument("--phase", type=Phase, choices=list(Phase), required=True)
     parser.add_argument("-O", dest="opt", choices=["0", "1"], default="1")
-    parser.add_argument("-o", dest="out", type=Path)
     parser.add_argument("source", type=read_source)
     return parser.parse_args(argv)
 
@@ -55,8 +54,9 @@ def main(argv: list[str] | None = None) -> ExitCode:
     args = parse_args(argv)
     # 깊이 500의 AST를 재귀로 훑는 단계들이 기본 한도 1000에 걸리지 않게 한다
     sys.setrecursionlimit(10_000)
+    pipeline = build_pipeline(optimize=args.opt == "1")
     diagnostics = DiagnosticBag()
-    output = PIPELINE.run_until(args.source, args.phase, diagnostics)
+    output = pipeline.run_until(args.source, args.phase, diagnostics)
 
     shown, hidden = diagnostics.capped()
     for diagnostic in shown:

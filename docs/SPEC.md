@@ -72,7 +72,7 @@ Nov 16, 2026 @류현승
 
 `sema`가 평가 단계까지 도는 이유는 마디 길이, 음역, 붙임줄 같은 의미 오류를 평가기가 찾기 때문이다.
 
-선택 옵션은 `-O0`, `-o <출력.mid>`이다. 중간 결과는 CLI가 아니라 시연용 script로 본다. `tools/show.py <ast|ast-opt|hir|hir-opt> <파일.clef>`는 내부 단계를, `tools/show.py <states|table|automaton> <grammar 파일>`은 LALR state, ACTION/GOTO table, diagram(HTML)을 출력한다. 이 문서에서 `show hir`는 이 script의 출력을 뜻한다.
+선택 옵션은 `-O0`이다. 중간 결과는 CLI가 아니라 시연용 script로 본다. `tools/show.py <ast|ast-opt|hir|hir-opt> <파일.clef>`는 내부 단계를, `tools/show.py <states|table|automaton> <grammar 파일>`은 LALR state, ACTION/GOTO table, diagram(HTML)을 출력한다. 이 문서에서 `show hir`는 이 script의 출력을 뜻한다.
 
 ## 어휘 규칙
 

@@ -4,7 +4,7 @@ import pytest
 
 from clef.common.span import SourceFile, Span
 from clef.diagnostics import Code, DiagnosticBag
-from clef.driver import PIPELINE, Phase, Pipeline, Step
+from clef.driver import Phase, Pipeline, Step, build_pipeline
 
 
 def double(value: int, _: DiagnosticBag) -> int:
@@ -62,7 +62,9 @@ def test_stage_past_the_last_step_is_not_implemented() -> None:
 
 
 def test_lexer_is_wired_as_the_first_stage() -> None:
-    output = PIPELINE.run_until(SourceFile("a.clef", "C4"), Phase.LEXING, DiagnosticBag())
+    output = build_pipeline(optimize=True).run_until(
+        SourceFile("a.clef", "C4"), Phase.LEXING, DiagnosticBag()
+    )
     assert output is not None
     assert "NOTE C4" in output
     assert "EOF" not in output

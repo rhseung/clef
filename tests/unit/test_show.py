@@ -58,3 +58,51 @@ def test_bad_grammar_exits_with_2(tmp_path: Path, text: str, message: str) -> No
 
 def test_missing_file_exits_with_2() -> None:
     assert show("table", "nofile").returncode == 2
+
+
+@pytest.mark.parametrize(
+    ("view", "expected"),
+    [
+        ("ast", "Track(piano, Sequence[Variable(m1), Transpose(Variable(m1), +2d)])"),
+        ("ast-opt", "Track(piano, Sequence[Variable(m1), Transpose(Variable(m1), +2d)])"),
+        ("hir", "note 7/4 1/4 67"),
+        ("hir-opt", "note 7/4 1/4 67"),
+    ],
+)
+def test_show_prints_the_clef_view(view: str, expected: str) -> None:
+    result = show(view, "examples/program-p.clef")
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-1] == expected
+
+
+def test_show_ast_opt_and_hir_opt_show_the_optimization(tmp_path: Path) -> None:
+    file = tmp_path / "t.clef"
+    file.write_text(
+        "def up(p: Phrase): Phrase = p + 2d\ntrack piano = up(C4~ C4) + 3d _ _\n",
+        encoding="utf-8",
+    )
+    assert show("ast", file).stdout.splitlines()[-1] == (
+        "Track(piano, Sequence[Transpose(Call(up, [Sequence[Note(C4, tie), Note(C4)]]), +3d), "
+        "Rest, Rest])"
+    )
+    assert show("ast-opt", file).stdout.splitlines() == [
+        "Track(piano, Sequence[Transpose(Sequence[Note(C4, tie), Note(C4)], +5d), Rest, Rest])"
+    ]
+    assert show("hir", file).stdout.splitlines()[1:] == [
+        "note 0 1/4 69 tie",
+        "note 1/4 1/4 69",
+        "rest 1/2 1/4",
+        "rest 3/4 1/4",
+    ]
+    assert show("hir-opt", file).stdout.splitlines()[1:] == ["note 0 1/2 69", "rest 1/2 1/2"]
+
+
+def test_clef_error_exits_with_2(tmp_path: Path) -> None:
+    file = tmp_path / "t.clef"
+    file.write_text("track piano = C4 E4 G4\n", encoding="utf-8")
+    result = show("hir", file)
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert "error[E301]" in result.stderr
+    assert len(result.stderr.splitlines()) == 1
+    assert show("ast", "nofile").returncode == 2

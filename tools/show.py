@@ -1,4 +1,4 @@
-"""LALR state, table, diagram 보기. 파일이 없으면 Clef grammar. 시연용"""
+"""LALR state, table, diagram과 Clef program의 AST, HIR 보기. 시연용"""
 
 import argparse
 import html
@@ -6,9 +6,17 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from clef import ast
+from clef.check.checker import Checker, CheckResult
+from clef.common.span import SourceFile
+from clef.diagnostics import DiagnosticBag
+from clef.driver import evaluate_hir, optimize_ast, optimize_hir
+from clef.eval.evaluator import Evaluator
 from clef.grammar.grammar import EMPTY, Grammar, Production, augmented_grammar
 from clef.grammar.lalr import LALR
+from clef.lexer.lexer import lex
 from clef.parser.parser import grammar as clef_grammar
+from clef.parser.parser import parse_program
 
 PAGE = """<!doctype html>
 <meta charset="utf-8">
@@ -99,14 +107,70 @@ VIEWS: dict[str, Callable[[LALR], str]] = {
 }
 
 
+def format_ast(_checked: CheckResult, program: ast.Program) -> str:
+    """SPEC의 AST 표기
+
+    Example:
+        "Assign(m1, Note(C4))\\nTrack(piano, Variable(m1))"
+    """
+    return program.describe()
+
+
+def format_optimized_ast(_checked: CheckResult, program: ast.Program) -> str:
+    """inlining과 folding을 거친 AST"""
+    return optimize_ast(program, optimize=True).describe()
+
+
+def format_hir(checked: CheckResult, program: ast.Program) -> str:
+    """최적화한 AST를 평가한 HIR. tie와 쉼표가 그대로 있음"""
+    return str(evaluate_hir(checked, optimize_ast(program, optimize=True)))
+
+
+def format_optimized_hir(checked: CheckResult, program: ast.Program) -> str:
+    """tie와 쉼표를 합친 HIR"""
+    hir = evaluate_hir(checked, optimize_ast(program, optimize=True))
+    return str(optimize_hir(hir, optimize=True))
+
+
+CLEF_VIEWS: dict[str, Callable[[CheckResult, ast.Program], str]] = {
+    "ast": format_ast,
+    "ast-opt": format_optimized_ast,
+    "hir": format_hir,
+    "hir-opt": format_optimized_hir,
+}
+
+
+def format_clef(view: str, source: SourceFile) -> str:
+    """Clef program을 검사하고 view에 맞게 출력. 오류가 있으면 첫 진단으로 ValueError
+
+    Example:
+        format_clef("ast", SourceFile("a.clef", "m1 = C4")) -> "Assign(m1, Note(C4))"
+    """
+    diagnostics = DiagnosticBag()
+    program = parse_program(lex(source, diagnostics), diagnostics)
+    if program is not None and not diagnostics.has_errors:
+        checked = Checker(program, diagnostics).check()
+        if not diagnostics.has_errors:
+            Evaluator(checked.header, checked.functions, diagnostics).evaluate(program)
+        if not diagnostics.has_errors:
+            return CLEF_VIEWS[view](checked, program)
+    raise ValueError(str(next(iter(diagnostics))))
+
+
 def main() -> int:
-    """인수를 읽어 출력. grammar 파일이 틀리면 2"""
+    """인수를 읽어 출력. 파일이 틀리면 2"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("view", choices=list(VIEWS))
+    parser.add_argument("view", choices=[*VIEWS, *CLEF_VIEWS])
     parser.add_argument("file", type=Path, nargs="?")
     args = parser.parse_args()
 
     try:
+        if args.view in CLEF_VIEWS:
+            if args.file is None:
+                parser.error(f"{args.view} needs a Clef file")
+            source = SourceFile(str(args.file), args.file.read_text(encoding="utf-8"))
+            print(format_clef(args.view, source))
+            return 0
         if args.file is None:
             grammar = clef_grammar()
         else:

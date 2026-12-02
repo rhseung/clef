@@ -4,12 +4,20 @@ from enum import StrEnum
 from typing import Any
 
 from clef import ast
+from clef.check.checker import Checker, CheckResult
 from clef.common.span import SourceFile
 from clef.diagnostics import DiagnosticBag
+from clef.eval.evaluator import Evaluator
+from clef.eval.hir import HirProgram
 from clef.format.lex import format_tokens
 from clef.format.parse import format_parse_tree
 from clef.lexer.lexer import lex
 from clef.lexer.token import Token
+from clef.lower import LirProgram, lower
+from clef.opt.fold import FoldTranspose
+from clef.opt.hir import MergeRests, MergeTies
+from clef.opt.inline import Inline
+from clef.opt.passes import run_passes
 from clef.parser.parser import parse_program, parse_tree
 
 
@@ -57,7 +65,7 @@ class Pipeline[I, O]:
         """stop 단계까지 실행하고 그 결과를 출력 문자열로 반환. 오류가 있으면 None
 
         Example:
-            PIPELINE.run_until(SourceFile("a.clef", "C4"), Phase.LEXING, bag) -> "NOTE C4 ...\\n"
+            pipeline.run_until(SourceFile("a.clef", "C4"), Phase.LEXING, bag) -> "NOTE C4 ...\\n"
         """
         current: Any = value
         for step in self.steps:
@@ -81,6 +89,18 @@ class Parsed:
     program: ast.Program | None
 
 
+@dataclass(frozen=True, slots=True)
+class Analyzed:
+    """sema 단계의 결과. 출력은 checked에서, 다음 단계는 둘 다 씀
+
+    Example:
+        Analyzed(program, CheckResult(header, functions, ["m1 : Phrase"]))
+    """
+
+    program: ast.Program
+    checked: CheckResult
+
+
 def _block(text: str) -> str:
     """main은 줄바꿈을 더하지 않으므로 마지막 줄바꿈까지 만듦"""
     return text if not text or text.endswith("\n") else f"{text}\n"
@@ -96,8 +116,73 @@ def _format_parsed(parsed: Parsed) -> str:
     return _block(format_parse_tree(parse_tree(parsed.tokens)))
 
 
-PIPELINE = (
-    Pipeline[SourceFile, SourceFile]()
-    .then(Step(Phase.LEXING, lex, format_tokens))
-    .then(Step(Phase.PARSING, _parse, _format_parsed))
-)
+def _analyze(parsed: Parsed, diagnostics: DiagnosticBag) -> Analyzed:
+    """이름과 타입 검사. 오류가 없으면 평가까지 해서 마디 길이, 음역 같은 오류도 냄"""
+    assert parsed.program is not None
+    checked = Checker(parsed.program, diagnostics).check()
+    if not diagnostics.has_errors:
+        Evaluator(checked.header, checked.functions, diagnostics).evaluate(parsed.program)
+    return Analyzed(parsed.program, checked)
+
+
+def _format_analyzed(analyzed: Analyzed) -> str:
+    """--phase sema 출력
+
+    Example:
+        "m1 : Phrase\\ntrack piano : Phrase\\n"
+    """
+    return _block("\n".join(analyzed.checked.bindings))
+
+
+def optimize_ast(program: ast.Program, *, optimize: bool) -> ast.Program:
+    """AST 최적화. inlining 다음에 transpose folding
+
+    Example:
+        twice(m1 + 2d + 3d) -> (m1 + 5d) (m1 + 5d)
+    """
+    return run_passes([Inline(), FoldTranspose()], program, optimize=optimize)
+
+
+def evaluate_hir(checked: CheckResult, program: ast.Program) -> HirProgram:
+    """최적화한 AST를 다시 평가한 HIR. 진단은 sema 단계가 원래 AST에서 이미 냄"""
+    rechecked = DiagnosticBag()
+    hir = Evaluator(checked.header, checked.functions, rechecked).evaluate(program)
+    if rechecked.has_errors:
+        raise AssertionError("optimization introduced an error")
+    return hir
+
+
+def optimize_hir(hir: HirProgram, *, optimize: bool) -> HirProgram:
+    """HIR 최적화. tie 합치기는 -O0에서도 실행
+
+    Example:
+        note 0 1/4 60 tie, note 1/4 1/4 60 -> note 0 1/2 60
+    """
+    return run_passes([MergeTies(), MergeRests()], hir, optimize=optimize)
+
+
+def _format_lir(lir: LirProgram) -> str:
+    """--phase ir 출력"""
+    return _block(str(lir))
+
+
+def build_pipeline(*, optimize: bool) -> Pipeline[SourceFile, LirProgram]:
+    """-O에 맞춘 pipeline
+
+    Example:
+        build_pipeline(optimize=False) -> -O0
+    """
+
+    def to_lir(analyzed: Analyzed, _diagnostics: DiagnosticBag) -> LirProgram:
+        """AST 최적화, 평가, HIR 최적화, lowering"""
+        program = optimize_ast(analyzed.program, optimize=optimize)
+        hir = evaluate_hir(analyzed.checked, program)
+        return lower(optimize_hir(hir, optimize=optimize))
+
+    return (
+        Pipeline[SourceFile, SourceFile]()
+        .then(Step(Phase.LEXING, lex, format_tokens))
+        .then(Step(Phase.PARSING, _parse, _format_parsed))
+        .then(Step(Phase.SEMANTIC_ANALYSIS, _analyze, _format_analyzed))
+        .then(Step(Phase.IR, to_lir, _format_lir))
+    )

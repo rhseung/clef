@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from clef import ast
 from clef.common.span import SourceFile
 from clef.diagnostics import DiagnosticBag
-from clef.driver import PIPELINE, Phase
+from clef.driver import Phase, build_pipeline
 from clef.grammar.lalr import LALR
 from clef.lexer.lexer import lex
 from clef.parser.parser import grammar, parse_program
@@ -23,7 +23,9 @@ def parse(text: str) -> tuple[ast.Program | None, list[str]]:
 
 
 def tree(text: str) -> str | None:
-    return PIPELINE.run_until(SourceFile("t.clef", text), Phase.PARSING, DiagnosticBag())
+    return build_pipeline(optimize=True).run_until(
+        SourceFile("t.clef", text), Phase.PARSING, DiagnosticBag()
+    )
 
 
 def program(text: str) -> ast.Program:
