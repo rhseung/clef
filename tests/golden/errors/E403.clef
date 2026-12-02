@@ -1,0 +1,4 @@
+// event는 100000개까지: b = a*4
+a = C4*1000
+b = a*1000
+track piano = b

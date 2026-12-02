@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from clef.diagnostics import Code
+from clef.diagnostics import Code, Severity
 
 ROOT = Path(__file__).parents[2]
 DOC = (ROOT / "docs" / "errors.md").read_text(encoding="utf-8")
@@ -29,12 +29,14 @@ def test_example_produces_its_code(code: str, link: str) -> None:
     assert target is not None
     example = (ROOT / "docs" / target.group(1)).resolve()
     result = subprocess.run(
-        [ROOT / "run.sh", "--phase", "parse", example],
+        [ROOT / "run.sh", "--phase", "ir", example],
         capture_output=True,
         text=True,
         cwd=ROOT,
         check=False,
     )
-    assert result.returncode == 2, result.stderr
-    assert result.stdout == ""
-    assert re.findall(r"error\[(\w+)\]", result.stderr) == [code]
+    severity = Code[code].severity
+    assert (result.returncode, result.stdout == "") == (
+        (2, True) if severity is Severity.ERROR else (0, False)
+    ), result.stderr
+    assert re.findall(r": (\w+)\[(\w+)\]", result.stderr) == [(str(severity), code)]

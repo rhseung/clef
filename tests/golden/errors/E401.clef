@@ -1,0 +1,3 @@
+// 함수는 자신을 호출할 수 없음: def f(p: Phrase): Phrase = p p
+def f(p: Phrase): Phrase = f(p) p
+track piano = f(C4:4)

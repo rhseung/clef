@@ -19,24 +19,24 @@ Warnings use `warning` instead of `error` and do not change the exit code.
 | E011 | error    | unclosed bracket                                   | [E011.clef](../tests/golden/errors/E011.clef) |
 | E012 | error    | length with zero numerator or denominator          | [E012.clef](../tests/golden/errors/E012.clef) |
 | E013 | error    | nesting too deep                                   | [E013.clef](../tests/golden/errors/E013.clef) |
-| E101 | error    | undefined name                                     |                                               |
-| E102 | error    | duplicate header                                   |                                               |
-| E103 | error    | name defined twice                                 |                                               |
-| E104 | error    | unknown instrument                                 |                                               |
-| E105 | error    | header value out of range                          |                                               |
-| E201 | error    | operator is not defined for these types            |                                               |
-| E203 | error    | wrong number or type of arguments                  |                                               |
-| E204 | error    | function body does not match the return type       |                                               |
-| E301 | error    | wrong measure length                               |                                               |
-| E302 | error    | length is not a whole number of ticks              |                                               |
-| E303 | error    | pitch outside the instrument range                 |                                               |
-| E304 | error    | tie without a matching note                        |                                               |
-| E305 | error    | too many tracks                                    |                                               |
-| E306 | error    | bar line inside a group                            |                                               |
-| E307 | error    | diatonic transposition of a note outside the scale |                                               |
-| E401 | error    | recursive function                                 |                                               |
-| E402 | error    | repeat count is less than 1                        |                                               |
-| E403 | error    | expansion limit exceeded                           |                                               |
-| W601 | warning  | unused definition                                  |                                               |
-| W602 | warning  | no track                                           |                                               |
-| W603 | warning  | parallel phrases of different lengths              |                                               |
+| E101 | error    | undefined name                                     | [E101.clef](../tests/golden/errors/E101.clef) |
+| E102 | error    | duplicate header                                   | [E102.clef](../tests/golden/errors/E102.clef) |
+| E103 | error    | name defined twice                                 | [E103.clef](../tests/golden/errors/E103.clef) |
+| E104 | error    | unknown instrument                                 | [E104.clef](../tests/golden/errors/E104.clef) |
+| E105 | error    | header value out of range                          | [E105.clef](../tests/golden/errors/E105.clef) |
+| E201 | error    | operator is not defined for these types            | [E201.clef](../tests/golden/errors/E201.clef) |
+| E203 | error    | wrong number or type of arguments                  | [E203.clef](../tests/golden/errors/E203.clef) |
+| E204 | error    | function body does not match the return type       | [E204.clef](../tests/golden/errors/E204.clef) |
+| E301 | error    | wrong measure length                               | [E301.clef](../tests/golden/errors/E301.clef) |
+| E302 | error    | length is not a whole number of ticks              | [E302.clef](../tests/golden/errors/E302.clef) |
+| E303 | error    | pitch outside the instrument range                 | [E303.clef](../tests/golden/errors/E303.clef) |
+| E304 | error    | tie without a matching note                        | [E304.clef](../tests/golden/errors/E304.clef) |
+| E305 | error    | too many tracks                                    | [E305.clef](../tests/golden/errors/E305.clef) |
+| E306 | error    | bar line inside a group                            | [E306.clef](../tests/golden/errors/E306.clef) |
+| E307 | error    | diatonic transposition of a note outside the scale | [E307.clef](../tests/golden/errors/E307.clef) |
+| E401 | error    | recursive function                                 | [E401.clef](../tests/golden/errors/E401.clef) |
+| E402 | error    | repeat count is less than 1                        | [E402.clef](../tests/golden/errors/E402.clef) |
+| E403 | error    | expansion limit exceeded                           | [E403.clef](../tests/golden/errors/E403.clef) |
+| W601 | warning  | unused definition                                  | [W601.clef](../tests/golden/errors/W601.clef) |
+| W602 | warning  | no track                                           | [W602.clef](../tests/golden/errors/W602.clef) |
+| W603 | warning  | parallel phrases of different lengths              | [W603.clef](../tests/golden/errors/W603.clef) |

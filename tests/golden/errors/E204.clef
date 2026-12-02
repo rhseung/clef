@@ -1,0 +1,3 @@
+// 본문은 return type과 같은 타입: def f(p: Phrase): Phrase = p
+def f(p: Phrase): Interval = p
+track piano = C4:4 + f(C4:4)

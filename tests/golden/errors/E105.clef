@@ -1,0 +1,3 @@
+// tempo는 4부터 1000까지: tempo 120
+tempo 0
+track piano = C4:4

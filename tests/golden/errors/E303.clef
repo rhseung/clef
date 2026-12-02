@@ -1,0 +1,2 @@
+// piano는 A0부터 C8까지: track piano = C8:4
+track piano = C9:4
