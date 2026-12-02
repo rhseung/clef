@@ -29,7 +29,9 @@ addopts = "--doctest-modules"
 
 [tool.vulture]
 paths = ["src", "tests", "tools"]
-min_confidence = 80
+# @rule과 @pattern이 등록하는 것과, 이름 문자열로만 찾는 악기는 부르는 곳이 없다
+ignore_decorators = ["@rule", "@pattern"]
+ignore_names = ["GUITAR", "BASS", "CELLO", "VIOLIN"]
 
 [dependency-groups]
 dev = [
