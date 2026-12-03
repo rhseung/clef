@@ -27,6 +27,8 @@ def result_type(operator: Operator, left: Type, right: Type) -> Type | None:
     >>> result_type(Operator.TRANSPOSE, Type.NOTE, Type.NOTE) is None
     True
     """
+    # SPEC의 타입 표를 match로 그대로 옮긴 것. 한쪽이 이미 ERROR면 그 식은 벌써 보고한 것이라
+    # None(=E201) 대신 ERROR를 돌려줌. 같은 원인으로 오류가 두 번 나오지 않게
     match operator, left, right:
         case (_, Type.ERROR, _) | (_, _, Type.ERROR):
             return Type.ERROR
@@ -54,6 +56,8 @@ def accepts(expected: Type, actual: Type) -> bool:
     >>> accepts(Type.NOTE, Type.PHRASE)
     False
     """
+    # ERROR는 어디든 통과(위와 같은 이유). Note는 음 하나짜리 Phrase로 볼 수 있어서 Phrase 자리에
+    # 들어가고, 반대는 안 됨
     return actual in (expected, Type.ERROR) or (expected is Type.PHRASE and actual is Type.NOTE)
 
 

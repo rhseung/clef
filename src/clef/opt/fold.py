@@ -12,13 +12,17 @@ def fold(expression: ast.Expression) -> ast.Expression:
         m1 + 3st - 3st -> m1
         m1 + 2d + 3st -> 그대로
     """
+    # child부터 접음(bottom-up). 그래야 m1 + 1d + 2d + 3d처럼 길게 이어져도 안쪽부터 차례로 합쳐짐
     expression = map_children(expression, fold)
+    # 모양이 (x ± a) ± b이고 a, b가 둘 다 literal이며 단위가 같을 때만 접음. d와 st는 한 칸의
+    # 크기가 달라서(d는 scale에 따라 반음 1개나 2개) 더할 수 없음
     match expression:
         case ast.Transpose(
             operand=ast.Transpose(amount=ast.IntervalLiteral() as first) as inner,
             amount=ast.IntervalLiteral() as second,
         ) if first.unit is second.unit:
             total = inner.sign * first.size_ + expression.sign * second.size_
+            # +3st -3st처럼 상쇄되면 transpose 자체를 없앰
             if total == 0:
                 return inner.operand
             amount = ast.IntervalLiteral(span=second.span, size_=abs(total), unit=first.unit)

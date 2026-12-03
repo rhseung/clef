@@ -120,6 +120,8 @@ def _analyze(parsed: Parsed, diagnostics: DiagnosticBag) -> Analyzed:
     """이름과 타입 검사. 오류가 없으면 평가까지 해서 마디 길이, 음역 같은 오류도 냄"""
     assert parsed.program is not None
     checked = Checker(parsed.program, diagnostics).check()
+    # 이름이나 타입이 틀린 program은 평가할 수 없어서 Checker가 깨끗할 때만 Evaluator를 돌림.
+    # 여기서 나온 HIR은 버리고 진단만 씀
     if not diagnostics.has_errors:
         Evaluator(checked.header, checked.functions, diagnostics).evaluate(parsed.program)
     return Analyzed(parsed.program, checked)
@@ -145,6 +147,8 @@ def optimize_ast(program: ast.Program, *, optimize: bool) -> ast.Program:
 
 def evaluate_hir(checked: CheckResult, program: ast.Program) -> HirProgram:
     """최적화한 AST를 다시 평가한 HIR. 진단은 sema 단계가 원래 AST에서 이미 냄"""
+    # 사용자에게 보일 진단은 sema 단계가 원래 AST로 이미 다 냈음. 이 bag은 버리는 용도이고,
+    # 최적화한 AST에서 오류가 새로 나온다면 최적화가 뜻을 바꿨다는 것이라 우리 bug
     rechecked = DiagnosticBag()
     hir = Evaluator(checked.header, checked.functions, rechecked).evaluate(program)
     if rechecked.has_errors:
@@ -175,6 +179,7 @@ def build_pipeline(*, optimize: bool) -> Pipeline[SourceFile, LirProgram]:
 
     def to_lir(analyzed: Analyzed, _diagnostics: DiagnosticBag) -> LirProgram:
         """AST 최적화, 평가, HIR 최적화, lowering"""
+        # ir 단계의 흐름: AST 최적화 -> 다시 평가해서 HIR -> HIR 최적화 -> tick으로 lowering
         program = optimize_ast(analyzed.program, optimize=optimize)
         hir = evaluate_hir(analyzed.checked, program)
         return lower(optimize_hir(hir, optimize=optimize))

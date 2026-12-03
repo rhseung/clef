@@ -15,6 +15,7 @@ class LirEvent:
         C4 한 박 -> "0 0 60 480" (tick, channel, pitch, duration)
     """
 
+    # order=True라서 (tick, channel, pitch, duration) tuple처럼 비교됨. sorted만 부르면 시각 순
     tick: int
     channel: int
     pitch: int
@@ -82,7 +83,8 @@ def ticks(value: Fraction) -> int:
     480
     """
     scaled = value * TICKS_PER_WHOLE
-    # Evaluator가 E302로 걸렀으므로 여기까지 온 분수는 compiler의 bug
+    # Evaluator가 E302로 막기 때문에 원래는 여기 올 수 없음. 그래도 왔다면 compiler의 bug니까
+    # 조용히 반올림하지 않고 죽게 함
     if scaled.denominator != 1:
         raise ValueError(f"{value} is not a whole number of ticks")
     return scaled.numerator
@@ -90,6 +92,8 @@ def ticks(value: Fraction) -> int:
 
 def _lower_track(track: HirTrack) -> LirTrack:
     """쉼표를 버리고 (tick, channel, pitch) 순으로 정렬"""
+    # LIR에는 "언제, 어떤 음이, 얼마나"만 있으면 돼서 쉼표는 버림. 쉼표 뒤 음이 언제 시작하는지는
+    # 이미 그 음의 start에 들어 있음
     events = sorted(
         LirEvent(ticks(event.start), track.channel, event.pitch, ticks(event.duration))
         for event in track.events

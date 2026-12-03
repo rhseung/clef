@@ -26,6 +26,7 @@ def run_passes[T](passes: Sequence[Pass[T]], value: T, *, optimize: bool) -> T:
         run_passes([MergeTies(), MergeRests()], hir, optimize=False) -> MergeTies만 실행
     """
     for each in passes:
+        # -O0이어도 MergeTies처럼 뒤 단계에 꼭 필요한 pass는 돌아야 함
         if optimize or each.mandatory:
             value = each.run(value)
     return value
@@ -39,6 +40,8 @@ def map_children(
     Example:
         map_children(m1 + 2d, transform) -> transform(m1) + transform(2d)
     """
+    # AST는 frozen이라 고칠 수 없고 replace로 새 node를 만듦. leaf는 child가 없으니 그대로.
+    # pass마다 이 match를 다시 쓰지 않으려고 한 곳에 모아 둔 것
     match expression:
         case (
             ast.NoteLiteral()

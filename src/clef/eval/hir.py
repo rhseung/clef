@@ -19,6 +19,7 @@ class NoteEvent:
     duration: Fraction
     pitch: int
     tie: bool
+    # span은 오류 메시지의 위치용이라 == 비교에서는 뺌
     span: Span = field(compare=False)
 
     @override

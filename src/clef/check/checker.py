@@ -14,6 +14,7 @@ from clef.diagnostics import Code, DiagnosticBag
 from clef.music.instruments import Instrument
 from clef.music.pitch import Key
 
+# tempo로 받는 범위와, did you mean을 띄울 최대 edit distance
 MIN_TEMPO = 4
 MAX_TEMPO = 1000
 MAX_SUGGESTION_DISTANCE = 2
@@ -64,10 +65,13 @@ def edit_distance(left: str, right: str) -> int:
     >>> edit_distance("pino", "piano")
     1
     """
+    # DP 표를 통째로 만들지 않고 두 줄(previous, current)만 들고 감. previous[j]는 left의 앞
+    # i-1글자를 right의 앞 j글자로 바꾸는 최소 횟수
     previous = list(range(len(right) + 1))
     for row, left_character in enumerate(left, 1):
         current = [row]
         for column, right_character in enumerate(right, 1):
+            # 세 후보는 차례로 삭제, 삽입, 교체. 글자가 같으면 교체 비용이 0
             current.append(
                 min(
                     previous[column] + 1,
@@ -89,7 +93,8 @@ def did_you_mean(name: str, candidates: Iterable[str]) -> str | None:
     """
     best, distance = None, MAX_SUGGESTION_DISTANCE + 1
     for candidate in candidates:
-        # 길이 차이가 거리의 하한이라 가망 없는 이름은 계산하지 않는다
+        # 글자 수 차이만큼은 무조건 넣거나 빼야 하니까 거리가 그보다 작을 수 없음. 그래서 길이
+        # 차이가 이미 지금 최선 이상이면 계산 자체를 건너뜀
         if abs(len(candidate) - len(name)) < distance:
             found = edit_distance(name, candidate)
             if found < distance:
@@ -101,6 +106,7 @@ def _is_power_of_two(value: int) -> bool:
     """Example:
     8 -> True, 6 -> False
     """
+    # 2의 거듭제곱은 bit가 하나만 켜져 있어서 1을 빼고 &하면 0이 됨. 8 = 1000, 7 = 0111
     return value > 0 and value & (value - 1) == 0
 
 
@@ -120,6 +126,9 @@ class Checker:
 
     def check(self) -> CheckResult:
         """header, 선언, statement, 재귀, 펼친 깊이, 경고 순으로 검사"""
+        # 순서가 중요함. _declare가 함수 이름을 전부 먼저 등록해 둬야 뒤에 정의한 함수를 앞에서
+        # 불러도 E101이 안 남. 변수는 반대로 아래 loop를 돌면서 등록하기 때문에 정의보다 먼저 쓰면
+        # E101
         header = self._header()
         duplicates = self._declare()
         roots: list[ast.Expression] = []
@@ -129,7 +138,10 @@ class Checker:
                 case ast.Assign(name=name, expression=expression):
                     found = self._type_of(expression, {})
                     roots.append(expression)
-                    # AST의 ==는 span을 보지 않아서 똑같이 쓴 다른 줄과 구별하려면 is로 봐야 한다
+                    # E103으로 보고한 중복 정의는 symbol table에 다시 넣지 않음. 첫 정의가 살아
+                    # 있어야 하니까.
+                    # in 대신 is로 보는 이유: AST의 ==는 span을 비교하지 않아서, in을 쓰면 글자가
+                    # 똑같은 첫 번째 줄까지 중복으로 잡혀 버림
                     if not any(statement is duplicate for duplicate in duplicates):
                         self._globals[name] = Symbol(SymbolKind.VARIABLE, found, statement.span)
                         self._bindings.append(f"{name} : {found}")
@@ -142,12 +154,15 @@ class Checker:
                 case _:
                     assert_never(statement)
 
+        # 재귀가 있으면 펼친 크기가 끝이 없어서 잴 수 없음. 그때는 expansion 검사를 건너뜀
         if not report_recursion(self._functions, self.diagnostics):
             check_expansion(self._functions, roots, self.diagnostics)
+        # used는 _variable과 _call이 이름을 찾을 때마다 켜 둔 것. 끝까지 꺼져 있으면 W601
         for name, symbol in self._globals.items():
             if not symbol.used:
                 message = f"'{name}' is defined but never used"
                 self.diagnostics.report(Code.W601, symbol.span, message)
+        # track이 없으면 소리가 안 나는 program. 가리킬 자리가 따로 없어서 파일 맨 앞(1:1)에 붙임
         if not has_track:
             self.diagnostics.report(Code.W602, Span(1, 1, 1), "no track is defined")
         return CheckResult(header, self._functions, self._bindings)
@@ -158,9 +173,13 @@ class Checker:
         Example:
             tempo 0 -> E105, tempo 90 두 번 -> E102
         """
+        # 기본값에서 시작해서 실제로 쓴 header만 replace로 덮어씀 (Header가 frozen이라 새로 만듦).
+        # 값이 잘못됐으면 오류만 내고 기본값을 그대로 둬서 뒤 검사가 계속 돌 수 있게 함
         header = Header()
         seen: set[type[ast.HeaderDeclaration]] = set()
         for declaration in self.program.headers:
+            # header 종류는 class로 구분함. 같은 class가 또 나오면 중복이고, 뒤에 쓴 것은 버리고
+            # 첫 값을 유지
             if type(declaration) in seen:
                 message = f"duplicate header '{declaration.keyword.spelling}'"
                 self.diagnostics.report(Code.E102, declaration.span, message)
@@ -211,6 +230,7 @@ class Checker:
         for statement in self.program.statements:
             if isinstance(statement, ast.TrackStatement):
                 continue
+            # 오류가 가리킬 자리. 함수는 이름 부분만, 변수는 statement 전체
             span = statement.name_span if isinstance(statement, ast.Definition) else statement.span
             if statement.name in first:
                 message = f"'{statement.name}' is already defined at line {first[statement.name]}"
@@ -218,6 +238,7 @@ class Checker:
                 duplicates.append(statement)
                 continue
             first[statement.name] = span.line
+            # 함수만 여기서 미리 등록함. 변수는 check()의 loop에서 타입을 구한 다음에 등록
             if isinstance(statement, ast.Definition):
                 self._functions[statement.name] = statement
                 self._globals[statement.name] = Symbol(
@@ -237,6 +258,8 @@ class Checker:
                 message = f"'{parameter.name}' is already defined at line {parameter.span.line}"
                 self.diagnostics.report(Code.E103, parameter.span, message)
             parameters[parameter.name] = parameter.type_
+        # 본문은 parameter를 local scope로 주고 검사함. 전역 이름도 보이지만 이름이 같으면
+        # parameter가 먼저
         found = self._type_of(definition.body, parameters)
         if not accepts(definition.return_type, found):
             message = (
@@ -273,9 +296,12 @@ class Checker:
         Example:
             C4 + 2d -> Note, m1 * 2 -> Phrase, C4 + C4 -> E201과 <error>
         """
+        # AST를 재귀로 내려가면서 타입을 bottom-up으로 정함 (synthesized attribute). literal은
+        # 타입이 정해져 있고, 연산은 child의 타입을 먼저 구한 뒤 _operator로 표를 봄
         match expression:
             case ast.NoteLiteral():
                 return Type.NOTE
+            # 쉼표와 마디선은 pitch가 없어서 Note가 아니라 Phrase로 침
             case ast.RestLiteral() | ast.BarMark():
                 return Type.PHRASE
             case ast.IntLiteral():
@@ -350,6 +376,7 @@ class Checker:
 
     def _variable(self, variable: ast.Variable, parameters: dict[str, Type]) -> Type:
         """이름의 타입. parameter가 전역보다 먼저이고, 함수를 호출 없이 쓰면 E203"""
+        # scope는 두 겹뿐임: 함수의 parameter와 전역. 안쪽(parameter)부터 찾음
         if variable.name in parameters:
             return parameters[variable.name]
         symbol = self._globals.get(variable.name)
@@ -368,7 +395,9 @@ class Checker:
         Example:
             def f(p: Phrase): Phrase = p, f(C4, C4) -> "'f' expects 1 argument, found 2"
         """
+        # 함수를 못 찾더라도 인수 안의 오류는 보고해야 해서 인수부터 검사
         arguments = [self._type_of(argument, parameters) for argument in call.arguments]
+        # parameter가 같은 이름의 함수를 가리고 있으면 그 이름은 함수가 아니라서 부를 수 없음
         symbol = None if call.name in parameters else self._globals.get(call.name)
         if symbol is None or symbol.kind is not SymbolKind.FUNCTION:
             names = [
@@ -377,6 +406,8 @@ class Checker:
             return self._undefined(call.name, call.span, names)
         symbol.used = True
         expected = symbol.parameters
+        # 개수가 틀리면 짝을 지을 수 없어서 타입 비교는 생략. 그래도 반환 타입은 돌려줘서 바깥
+        # 식의 검사는 이어짐
         if len(arguments) != len(expected):
             plural = "" if len(expected) == 1 else "s"
             message = (

@@ -23,7 +23,8 @@ def merge_rests(events: tuple[Event, ...]) -> list[Event]:
         rest 0 1/4, rest 1/4 1/4, note 1/2 1/2 60 -> rest 0 1/2, note 1/2 1/2 60
     """
     merged: list[Event] = []
-    # 쉼표가 끝나는 시각 -> 그 쉼표의 merged 안 위치
+    # 쉼표가 끝나는 시각 -> 그 쉼표가 merged의 몇 번째인지. 새 쉼표의 시작 시각이 여기 있으면 앞
+    # 쉼표와 맞닿은 것이라 길이만 더함
     rest_ends: dict[Fraction, int] = {}
     for event in events:
         if not isinstance(event, RestEvent):
@@ -36,6 +37,7 @@ def merge_rests(events: tuple[Event, ...]) -> list[Event]:
         else:
             previous = merged[index]
             merged[index] = replace(previous, duration=previous.duration + event.duration)
+        # 합친 쉼표의 새 끝 시각으로 다시 등록. 그래야 세 개 이상도 줄줄이 합쳐짐
         rest_ends[event.start + event.duration] = index
     return merged
 

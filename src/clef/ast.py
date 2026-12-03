@@ -42,7 +42,8 @@ class ExpressionNode(Node, ABC):
         C4 + 2d -> depth 2, size 3
     """
 
-    # 괄호가 필요한지 정하는 결합 세기: & 1, 나열 2, + - * 3, 원자 4
+    # describe()가 괄호를 칠지 정할 때 쓰는 우선순위. 클수록 세게 묶임: & 1, 나열 2, + - * 3, 그
+    # 밖(literal, 호출 등) 4. child의 값이 필요한 수준보다 작으면 괄호를 침
     precedence: ClassVar[int] = 4
     depth: int = field(init=False, compare=False)
     size: int = field(init=False, compare=False)
