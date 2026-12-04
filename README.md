@@ -36,7 +36,7 @@ mise run setup
 
 ## 중간 결과 확인
 
-`tools/show.py`는 Clef 파일의 AST와 HIR, grammar 파일의 LALR state, table, diagram을 출력합니다.
+`tools/show.py`는 Clef 파일의 AST, three-address code, HIR, grammar 파일의 LALR state, table, diagram을 출력합니다.
 
 ```sh
 uv run tools/show.py ast examples/program-p.clef
@@ -48,8 +48,9 @@ uv run tools/show.py automaton examples/grammars/expr.txt > lalr.html
 | 첫 번째 인자 | 출력 |
 | ------------ | ---- |
 | `ast` | AST |
-| `ast-opt` | inlining과 transpose folding을 거친 AST |
-| `hir` | 최적화한 AST를 평가한 HIR |
+| `tac` | AST에서 만든 three-address code |
+| `tac-opt` | algebraic transformation, common subexpression, dead code를 거친 three-address code |
+| `hir` | 최적화한 three-address code를 실행한 HIR |
 | `hir-opt` | tie와 쉼표를 합친 HIR |
 | `states` | state별 item |
 | `table` | ACTION/GOTO table |

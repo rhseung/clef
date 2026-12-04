@@ -64,7 +64,8 @@ def test_missing_file_exits_with_2() -> None:
     ("view", "expected"),
     [
         ("ast", "Track(piano, Sequence[Variable(m1), Transpose(Variable(m1), +2d)])"),
-        ("ast-opt", "Track(piano, Sequence[Variable(m1), Transpose(Variable(m1), +2d)])"),
+        ("tac", "track piano t5"),
+        ("tac-opt", "track piano t5"),
         ("hir", "note 7/4 1/4 67"),
         ("hir-opt", "note 7/4 1/4 67"),
     ],
@@ -75,7 +76,7 @@ def test_show_prints_the_clef_view(view: str, expected: str) -> None:
     assert result.stdout.splitlines()[-1] == expected
 
 
-def test_show_ast_opt_and_hir_opt_show_the_optimization(tmp_path: Path) -> None:
+def test_show_tac_opt_and_hir_opt_show_the_optimization(tmp_path: Path) -> None:
     file = tmp_path / "t.clef"
     file.write_text(
         "def up(p: Phrase): Phrase = p + 2d\ntrack piano = up(C4~ C4) + 3d _ _\n",
@@ -85,8 +86,20 @@ def test_show_ast_opt_and_hir_opt_show_the_optimization(tmp_path: Path) -> None:
         "Track(piano, Sequence[Transpose(Call(up, [Sequence[Note(C4, tie), Note(C4)]]), +3d), "
         "Rest, Rest])"
     )
-    assert show("ast-opt", file).stdout.splitlines() == [
-        "Track(piano, Sequence[Transpose(Sequence[Note(C4, tie), Note(C4)], +5d), Rest, Rest])"
+    assert show("tac", file).stdout.splitlines() == [
+        "t1 = 60:1/4~ ++ 60:1/4",
+        "t2 = t1 + 2d",
+        "t3 = t2 + 3d",
+        "t4 = t3 ++ _:1/4",
+        "t5 = t4 ++ _:1/4",
+        "track piano t5",
+    ]
+    assert show("tac-opt", file).stdout.splitlines() == [
+        "t1 = 60:1/4~ ++ 60:1/4",
+        "t3 = t1 + 5d",
+        "t4 = t3 ++ _:1/4",
+        "t5 = t4 ++ _:1/4",
+        "track piano t5",
     ]
     assert show("hir", file).stdout.splitlines()[1:] == [
         "note 0 1/4 69 tie",

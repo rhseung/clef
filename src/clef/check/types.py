@@ -19,12 +19,12 @@ class Operator(StrEnum):
     REPEAT = "*"
 
 
-def result_type(operator: Operator, left: Type, right: Type) -> Type | None:
+def type_of(operator: Operator, left: Type, right: Type) -> Type | None:
     """SPEC의 연산자 타입 표. 표에 없으면 None(E201)
 
-    >>> result_type(Operator.TRANSPOSE, Type.NOTE, Type.INTERVAL)
+    >>> type_of(Operator.TRANSPOSE, Type.NOTE, Type.INTERVAL)
     <Type.NOTE: 'Note'>
-    >>> result_type(Operator.TRANSPOSE, Type.NOTE, Type.NOTE) is None
+    >>> type_of(Operator.TRANSPOSE, Type.NOTE, Type.NOTE) is None
     True
     """
     # SPEC의 타입 표를 match로 그대로 옮긴 것. 한쪽이 이미 ERROR면 그 식은 벌써 보고한 것이라

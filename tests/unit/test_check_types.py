@@ -4,7 +4,7 @@ from itertools import product
 import pytest
 
 from clef.ast import Type
-from clef.check.types import C_MAJOR, Header, Operator, accepts, result_type
+from clef.check.types import C_MAJOR, Header, Operator, accepts, type_of
 
 N, P, INT, V, E = Type.NOTE, Type.PHRASE, Type.INT, Type.INTERVAL, Type.ERROR
 VALUES = (N, P, INT, V)
@@ -22,18 +22,18 @@ TABLE: dict[tuple[Operator, Type, Type], Type] = {
 
 @pytest.mark.parametrize(("op", "left", "right"), list(product(Operator, VALUES, VALUES)))
 def test_operator_table_is_exactly_the_spec_table(op: Operator, left: Type, right: Type) -> None:
-    assert result_type(op, left, right) == TABLE.get((op, left, right))
+    assert type_of(op, left, right) == TABLE.get((op, left, right))
 
 
 def test_table_has_twelve_valid_rows() -> None:
-    valid = [row for row in product(Operator, VALUES, VALUES) if result_type(*row) is not None]
+    valid = [row for row in product(Operator, VALUES, VALUES) if type_of(*row) is not None]
     assert len(valid) == len(TABLE) == 12
 
 
 @pytest.mark.parametrize(("op", "other"), list(product(Operator, (*VALUES, E))))
 def test_error_operand_gives_error_instead_of_a_new_e201(op: Operator, other: Type) -> None:
-    assert result_type(op, E, other) is E
-    assert result_type(op, other, E) is E
+    assert type_of(op, E, other) is E
+    assert type_of(op, other, E) is E
 
 
 @pytest.mark.parametrize(
@@ -53,7 +53,7 @@ def test_error_operand_gives_error_instead_of_a_new_e201(op: Operator, other: Ty
     ],
 )
 def test_spec_type_examples(op: Operator, left: Type, right: Type, expected: Type | None) -> None:
-    assert result_type(op, left, right) == expected
+    assert type_of(op, left, right) == expected
 
 
 @pytest.mark.parametrize(("expected", "actual"), list(product(VALUES, VALUES)))

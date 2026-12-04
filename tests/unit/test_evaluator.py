@@ -5,11 +5,19 @@ import pytest
 from clef.check.checker import Checker
 from clef.common.span import SourceFile
 from clef.diagnostics import DiagnosticBag
-from clef.driver import Phase, build_pipeline, evaluate_hir, optimize_ast, optimize_hir
+from clef.driver import (
+    Analyzed,
+    Phase,
+    build_pipeline,
+    generate_tac,
+    optimize_hir,
+    optimize_tac,
+)
 from clef.eval.evaluator import MAX_CALLS, MAX_EVENTS, Evaluator, format_length
 from clef.eval.hir import HirProgram
 from clef.lexer.lexer import lex
 from clef.parser.parser import parse_program
+from clef.tac.execute import execute
 
 HEADER = "ppq 480 tempo 120 time 4/4 key C major\n"
 
@@ -28,10 +36,13 @@ def run_stage(
     program = parse_program(lex(source, silent), silent)
     assert program is not None
     checked = Checker(program, silent).check()
-    optimized = optimize_ast(program, optimize=optimize)
-    if stage == "ast-opt":
-        return f"{optimized.describe()}\n"
-    hir = evaluate_hir(checked, optimized)
+    tac = generate_tac(Analyzed(program, checked))
+    if stage == "tac":
+        return f"{tac}\n"
+    tac = optimize_tac(tac, optimize=optimize)
+    if stage == "tac-opt":
+        return f"{tac}\n"
+    hir = execute(tac)
     if stage == "hir-opt":
         hir = optimize_hir(hir, optimize=optimize)
     return f"{hir}\n"

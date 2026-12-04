@@ -72,7 +72,7 @@ Nov 16, 2026 @류현승
 
 `sema`가 평가 단계까지 도는 이유는 마디 길이, 음역, 붙임줄 같은 의미 오류를 평가기가 찾기 때문이다.
 
-선택 옵션은 `-O0`이다. 중간 결과는 CLI가 아니라 시연용 script로 본다. `tools/show.py <ast|ast-opt|hir|hir-opt> <파일.clef>`는 내부 단계를, `tools/show.py <states|table|automaton> <grammar 파일>`은 LALR state, ACTION/GOTO table, diagram(HTML)을 출력한다. 이 문서에서 `show hir`는 이 script의 출력을 뜻한다.
+선택 옵션은 `-O0`이다. 중간 결과는 CLI가 아니라 시연용 script로 본다. `tools/show.py <ast|tac|tac-opt|hir|hir-opt> <파일.clef>`는 내부 단계를, `tools/show.py <states|table|automaton> <grammar 파일>`은 LALR state, ACTION/GOTO table, diagram(HTML)을 출력한다. 이 문서에서 `show hir`는 이 script의 출력을 뜻한다.
 
 ## 어휘 규칙
 
@@ -340,8 +340,8 @@ LALR(1) 표를 쓰는 LR 파서이다. 표는 위 BNF로 LR(1) 항목 집합을 
 | 2. 파서                  | Token 목록      | 파스 트리                    | E002, E010 부터 E013                 |
 | 3. AST 구축              | 파스 트리       | AST                          | 없음                                 |
 | 4. 이름 해석과 타입 검사 | AST             | 타입이 붙은 AST, 심볼 테이블 | E101 부터 E105, E201 부터 E204, E401 |
-| 5. AST 최적화            | 타입이 붙은 AST | 최적화된 AST                 | 없음                                 |
-| 6. 평가                  | 최적화된 AST    | 고수준 IR (HIR)              | E301 부터 E307, E402, E403           |
+| 5. TAC 생성과 최적화     | 타입이 붙은 AST | three-address code (TAC)     | 없음                                 |
+| 6. 평가                  | AST, TAC        | 고수준 IR (HIR)              | E301 부터 E307, E402, E403           |
 | 7. HIR 최적화            | HIR             | 최적화된 HIR                 | 없음                                 |
 | 8. 하강                  | HIR             | 저수준 IR (LIR)              | 없음                                 |
 | 9. SMF 출력 (선택)       | LIR             | .mid 파일                    | 없음                                 |
@@ -351,6 +351,7 @@ LALR(1) 표를 쓰는 LR 파서이다. 표는 위 BNF로 LR(1) 항목 집합을 
 - 렉서와 파서는 오류가 있어도 끝까지 읽으며 여러 오류를 모으고, 오류가 하나라도 있으면 의미 분석으로 넘어가지 않는다.
 - 4단계에서 오류가 있으면 6단계(평가)는 실행하지 않는다. 평가는 타입이 맞는 AST를 전제로 하기 때문이다.
 - 6단계에서는 정의 하나에 오류가 있어도 다른 정의와 트랙을 계속 평가해 오류를 모두 보고한다.
+- 6단계의 오류는 AST를 직접 평가하면서 찾는다. 오류가 없을 때만 5단계가 AST를 TAC로 바꾸고, `--phase ir`의 HIR은 그 TAC를 실행해서 만든다. 두 결과는 같아야 한다.
 - 7단계부터는 오류가 없다. 6단계가 끝났을 때 모든 오류가 이미 보고된 상태여야 한다.
 
 ### 공통 자료구조
@@ -394,9 +395,11 @@ Expression = NoteLiteral     { letter, accidental, octave, length: Fraction, tie
 ### 심볼 테이블
 
 ```
-Globals  : name -> { kind: Variable | Definition, type, span, used: bool }
-Definition 정보  : params, return_type, callees: set of name      // 호출 그래프의 간선
-Scope    : 함수 본문 안에서는 매개변수 목록을 전역보다 먼저 찾는다
+Symbol      : { kind: Variable | Function, type, span, parameters, used: bool }
+SymbolTable : scope마다 name -> Symbol 표 하나를 쌓은 stack. 맨 아래가 전역
+  add_entry(name, symbol)  // 가장 안쪽 scope에 등록. 같은 scope에 이미 있으면 실패(E103)
+  lookup(name)             // 안쪽 scope부터 찾는다. 없으면 E101
+  enter_scope / exit_scope // 함수 본문을 검사하는 동안 매개변수의 scope를 연다
 ```
 
 ### 모듈 분리
@@ -406,8 +409,9 @@ Scope    : 함수 본문 안에서는 매개변수 목록을 전역보다 먼저
 | lexer    | 문자열에서 Token 목록                       |
 | parser   | Token 목록에서 파스 트리와 구문 오류 복구   |
 | ast      | 노드 정의, 파스 트리에서 AST 변환           |
-| sema     | 이름 해석, 호출 그래프 순환 검사, 타입 검사 |
-| optimize | AST 최적화와 HIR 최적화                     |
+| check    | 심볼 테이블, 호출 그래프 순환 검사, 타입 검사 |
+| tac      | TAC 정의, AST에서 TAC 생성, TAC 실행        |
+| opt      | TAC 최적화와 HIR 최적화                     |
 | eval     | 조성 해석, 시간 계산, 음역 검사로 HIR 생성  |
 | lower    | HIR에서 LIR로 변환                          |
 | diag     | Diagnostic 수집과 출력, 오류 코드 표        |
@@ -573,11 +577,43 @@ byStart = 트랙의 이벤트를 start 시각별로 묶은 맵
 
 ## 중간 표현
 
-중간 표현은 두 가지다. 고수준 IR(HIR)은 유리수 시간을 쓰고, 저수준 IR(LIR)은 정수 틱을 쓴다. LIR의 이벤트 하나가 MIDI 음 이벤트 하나에 대응한다.
+중간 표현은 세 가지다. Three-address code(TAC)는 식을 연산 하나짜리 instruction으로 풀어 쓴 것이고, 고수준 IR(HIR)은 유리수 시간을 쓰는 이벤트 열, 저수준 IR(LIR)은 정수 틱을 쓰는 이벤트 열이다. LIR의 이벤트 하나가 MIDI 음 이벤트 하나에 대응한다.
+
+### Three-address code (TAC)
+
+5단계가 AST를 후위 순회하면서 만든다. instruction 하나는 `result = left op right` 꼴이고 연산을 하나만 가진다. 복잡한 식은 temporary(`t1`, `t2`, ...)로 나눈다.
+
+```
+Tac         { header, code: [Instruction] }
+Instruction { result, operation, left: Address, right: Address? }
+Address     = 이름(변수나 temporary) | constant(음, 쉼표, Int, Interval, 길이)
+Operation   = ++ (나열) | & (병렬) | + | - (이조) | * (반복) | fit (묶음) | = (복사) | track
+```
+
+AST에 없는 일을 다음과 같이 한다.
+
+- 리터럴은 instruction 없이 constant가 된다. 음은 MIDI 번호와 `unit`을 곱한 절대 길이로 쓴다(`C4:2`는 `60:1/2`).
+- 함수 호출은 본문으로 펼친다. 매개변수 자리에는 인자의 address가 들어가고 TAC에는 호출이 남지 않는다. 재귀는 4단계가 막았으므로 반드시 끝난다.
+- 마디선은 6단계가 길이를 확인했으므로 버린다.
+- 분기가 없으므로 프로그램 전체가 basic block 하나다.
+
+```
+// 입력
+m1 = C4 E4 G4:2
+track piano = (m1 + 2d) * 2
+
+// show tac
+t1 = 60:1/4 ++ 64:1/4
+t2 = t1 ++ 67:1/2
+m1 = t2
+t3 = m1 + 2d
+t4 = t3 * 2
+track piano t4
+```
 
 ### 고수준 IR (HIR)
 
-6단계(평가)가 만들고 7단계(최적화)가 다듬는다. 이벤트의 시각은 트랙의 시작을 0으로 한 절대 시각이고, 모든 시간은 온음표를 1로 하는 Rational이다.
+TAC를 위에서부터 한 줄씩 실행해서 만들고 7단계(최적화)가 다듬는다. 이벤트의 시각은 트랙의 시작을 0으로 한 절대 시각이고, 모든 시간은 온음표를 1로 하는 Rational이다.
 
 ```
 Hir      { header, tracks: [HirTrack] }
@@ -668,41 +704,60 @@ track piano channel 0
 
 ## 최적화
 
-최적화는 AST 단계의 규칙 두 가지(함수 인라이닝, 이조 접기)와 HIR 단계의 규칙 두 가지(붙임줄 병합, 쉼표 병합)로 이루어진다. 모든 규칙은 최종 LIR의 의미를 바꾸지 않는다. 즉 최적화를 켜든 끄든 LIR이 같아야 한다.
+최적화는 TAC 단계의 규칙 세 가지(대수 변환, 공통 부분식 제거, dead code 제거)와 HIR 단계의 규칙 두 가지(붙임줄 병합, 쉼표 병합)로 이루어진다. 모든 규칙은 최종 LIR의 의미를 바꾸지 않는다. 즉 최적화를 켜든 끄든 LIR이 같아야 한다.
 
 ### 규칙 목록
 
-| 규칙          | 단계    | 적용 조건                                                           | 변환                                                      |
-| ------------- | ------- | ------------------------------------------------------------------- | --------------------------------------------------------- |
-| 함수 인라이닝 | 5 (AST) | 항상. 재귀는 4단계에서 이미 금지됨                                  | Call 노드를 본문으로 치환하고 매개변수를 인자 식으로 바꿈 |
-| 이조 접기     | 5 (AST) | 연속한 두 이조가 같은 종류(둘 다 d 또는 둘 다 st)이고 크기가 리터럴 | 부호를 반영한 합으로 이조 하나를 만듦                     |
-| 붙임줄 병합   | 7 (HIR) | 항상(필수 변환)                                                     | 붙임줄로 이어진 음을 하나로 합침                          |
-| 쉼표 병합     | 7 (HIR) | 서로 이어지는 쉼표                                                  | 하나로 합침                                               |
+| 규칙             | 단계    | 적용 조건                                             | 변환                                         |
+| ---------------- | ------- | ----------------------------------------------------- | -------------------------------------------- |
+| 대수 변환        | 5 (TAC) | `x * 1`, `x + 0d`, 같은 종류의 이조 둘, constant 이조 | 더 단순한 instruction이나 constant로 바꿈    |
+| 공통 부분식 제거 | 5 (TAC) | 연산과 두 operand가 같은 instruction이 이미 있음      | 처음 계산한 이름에서 복사                    |
+| dead code 제거   | 5 (TAC) | 결과 이름이 뒤에서 쓰이지 않음(live가 아님)           | instruction을 지움                           |
+| 붙임줄 병합      | 7 (HIR) | 항상(필수 변환)                                       | 붙임줄로 이어진 음을 하나로 합침             |
+| 쉼표 병합        | 7 (HIR) | 서로 이어지는 쉼표                                    | 하나로 합침                                  |
 
-붙임줄 병합은 LIR에 붙임줄 정보가 없으므로 최적화 옵션과 상관없이 항상 수행한다. 나머지 세 규칙은 `-O0` 옵션으로 끌 수 있다.
+붙임줄 병합은 LIR에 붙임줄 정보가 없으므로 최적화 옵션과 상관없이 항상 수행한다. 나머지 네 규칙은 `-O0` 옵션으로 끌 수 있다.
 
-### 함수 인라이닝
+Clef에서는 같은 이름을 두 번 정의할 수 없고(E103) TAC에 분기가 없으므로, 이름 하나에는 값이 한 번만 들어간다. 그래서 세 규칙 모두 "그 사이에 operand의 값이 바뀌었는가"를 따질 필요가 없다.
 
-`Call(f, [a1, ..., an])`을 `f`의 본문에서 매개변수 `pi`를 `ai`로 치환한 식으로 바꾼다. 언어에 부수 효과가 없으므로 인자를 여러 번 복제해도 값이 같다. 인라이닝 결과의 노드 수가 한도(기본 100000)를 넘으면 E403을 보고한다. 변환 후에는 AST에 `Call` 노드가 남지 않는다.
+### 대수 변환
+
+instruction을 위에서부터 하나씩 보면서 값이 같은 더 단순한 꼴로 바꾼다(peephole optimization).
+
+- `t = x * 1`과 `t = x + 0d`는 `t = x`가 된다.
+- `t1 = x + 2d`, `t2 = t1 + 3d`에서 두 이조가 같은 종류이면 `t2 = x + 5d`가 된다. 합이 0이면 `t2 = x`가 된다. 종류가 다르면(`d`와 `st`) 그대로 둔다.
+- 음 하나짜리 constant의 이조는 컴파일할 때 계산한다(constant folding). C 장조에서 `t = 60:1/4 + 2d`는 `t = 64:1/4`가 된다.
+- 복사(`t = x`)로 밝혀진 이름은 뒤에 나오는 operand에서 `x`로 바꿔 쓴다.
+
+온음계 이조는 음계에 속한 음에서 계단 번호를 더하는 연산이다. 음계 밖의 음은 6단계가 거부하므로(E307) 두 번 이동한 결과와 합쳐서 한 번 이동한 결과가 같다. 반음 이동은 정수 덧셈이라 항상 성립한다.
+
+### 공통 부분식 제거
+
+DAG를 만들면서 한다. `(operation, left, right)`가 같은 instruction은 DAG에서 같은 node이므로, 두 번째부터는 다시 계산하지 않고 처음 계산한 이름에서 복사한다. 복사된 이름은 뒤에 나오는 operand에서 처음 이름으로 통일한다.
 
 ```
 // 변환 전
-def twice(p: Phrase): Phrase = p p
-track piano = twice(m1 + 2d)
+t1 = m1 + 2d
+t2 = m1 + 2d
+t3 = t1 ++ t2
 
-// 변환 후 (show ast-opt)
-Track(piano, Sequence[Transpose(Variable(m1), +2d), Transpose(Variable(m1), +2d)])
+// 변환 후
+t1 = m1 + 2d
+t2 = t1
+t3 = t1 ++ t1
 ```
 
-### 이조 접기
+함수 호출을 펼치면 같은 식이 여러 번 나오기 쉬워서 이 규칙이 그것을 다시 하나로 모은다.
 
-`Transpose(Transpose(e, i1, s1), i2, s2)`에서 `i1`과 `i2`가 같은 종류의 리터럴이면 크기를 `s1 * a1 + s2 * a2`로 합쳐 `Transpose` 하나로 만든다. 합이 음수이면 부호를 -로 바꾸고 절댓값을 쓰고, 합이 0이면 `Transpose`를 없앤다. 종류가 다른 이조는 접지 않는다.
+### dead code 제거
 
-- `m1 + 2d + 3d`는 `m1 + 5d`가 된다.
-- `m1 + 3st - 3st`는 `m1`이 된다.
-- `m1 + 2d + 3st`는 그대로 둔다.
+Liveness analysis로 한다. 프로그램이 basic block 하나이고 끝난 뒤에는 어떤 이름도 쓰이지 않으므로 `out(B)`는 공집합이다. `live = out(B)`에서 시작해 마지막 instruction부터 거꾸로 올라가면서 다음을 반복한다.
 
-온음계 이조는 음계에 속한 음에서 계단 번호를 더하는 연산이다. 음계 밖의 음은 6단계가 거부하므로(E307) 두 번 이동한 결과와 합쳐서 한 번 이동한 결과가 같다. 반음 이동은 정수 덧셈이라 항상 성립한다.
+- `x = y op z`에서 `x`가 `live`에 없으면 지운다. `live`는 그대로 둔다.
+- 아니면 남기고 `live = (live - {x}) ∪ {y, z}`로 바꾼다.
+- `track`은 소리를 내는 부수 효과가 있으므로 항상 남기고 operand를 `live`에 넣는다.
+
+앞의 두 규칙이 남긴 복사, 쓰이지 않는 변수(W601), 쓰이지 않는 temporary가 여기에서 사라진다.
 
 ### 붙임줄 병합
 
@@ -736,14 +791,14 @@ note 1/2 1/2 60
 
 ### 적용 순서와 검증
 
-인라이닝을 먼저 하고 이조 접기를 나중에 한다. 인라이닝 뒤에야 연속한 이조가 드러나는 경우가 있기 때문이다.
+대수 변환, 공통 부분식 제거, dead code 제거 순서로 한 번씩 적용한다. 대수 변환이 식을 단순한 꼴로 바꿔 놓아야 같은 node로 잡히는 것이 늘고, 앞의 두 규칙이 남긴 복사는 dead code 제거가 마지막에 지운다.
 
 ```
 def up(p: Phrase): Phrase = p + 2d
 track piano = up(m1) + 3d
 ```
 
-이 프로그램은 인라이닝으로 `(m1 + 2d) + 3d`가 되고, 이조 접기로 `m1 + 5d`가 된다.
+이 프로그램은 TAC 생성에서 호출이 펼쳐져 `t4 = m1 + 2d`, `t5 = t4 + 3d`가 되고, 대수 변환으로 `t5 = m1 + 5d`가 된 뒤, 쓰이지 않게 된 `t4`가 지워진다.
 
 검증 방법은 다음과 같다. 모든 테스트 프로그램에 대해 `-O0`으로 만든 LIR과 기본 옵션으로 만든 LIR이 같은지 비교한다. 같지 않으면 최적화 규칙에 오류가 있는 것이다.
 
@@ -1208,42 +1263,77 @@ track piano channel 0
 ### 5단계와 7단계: 최적화
 
 ```
-# 입력: 인라이닝 (show ast-opt)
+# 입력: 호출 펼치기 (show tac-opt)
 def twice(p: Phrase): Phrase = p p
 m1 = C4 E4
 track piano = twice(m1 + 2d)
 # 기대 출력
-Assign(m1, Sequence[Note(C4), Note(E4)])
-Track(piano, Sequence[Transpose(Variable(m1), +2d), Transpose(Variable(m1), +2d)])
+t1 = 60:1/4 ++ 64:1/4
+t2 = t1 + 2d
+t3 = t2 ++ t2
+track piano t3
 
-# 입력: 같은 종류의 이조 접기 (show ast-opt)
+# 입력: 같은 종류의 이조 접기 (show tac-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 2d + 3d
 # 기대 출력
-Assign(m1, Sequence[Note(C4), Note(E4), Note(G4), Note(E4)])
-Track(piano, Transpose(Variable(m1), +5d))
+t1 = 60:1/4 ++ 64:1/4
+t2 = t1 ++ 67:1/4
+t3 = t2 ++ 64:1/4
+t5 = t3 + 5d
+track piano t5
 
-# 입력: 부호가 다른 반음 이조 (show ast-opt)
+# 입력: 부호가 다른 반음 이조 (show tac-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 3st - 3st
 # 기대 출력
-Assign(m1, Sequence[Note(C4), Note(E4), Note(G4), Note(E4)])
-Track(piano, Variable(m1))
+t1 = 60:1/4 ++ 64:1/4
+t2 = t1 ++ 67:1/4
+t3 = t2 ++ 64:1/4
+track piano t3
 
-# 입력: 종류가 다른 이조는 접지 않는다 (show ast-opt)
+# 입력: 종류가 다른 이조는 접지 않는다 (show tac-opt)
 m1 = C4 E4 G4 E4
 track piano = m1 + 2d + 3st
 # 기대 출력
-Assign(m1, Sequence[Note(C4), Note(E4), Note(G4), Note(E4)])
-Track(piano, Transpose(Transpose(Variable(m1), +2d), +3st))
+t1 = 60:1/4 ++ 64:1/4
+t2 = t1 ++ 67:1/4
+t3 = t2 ++ 64:1/4
+t4 = t3 + 2d
+t5 = t4 + 3st
+track piano t5
 
-# 입력: 인라이닝 뒤에 이조 접기 (show ast-opt)
+# 입력: 호출을 펼친 뒤에 이조 접기 (show tac-opt)
 def up(p: Phrase): Phrase = p + 2d
 m1 = C4 E4 G4 E4
 track piano = up(m1) + 3d
 # 기대 출력
-Assign(m1, Sequence[Note(C4), Note(E4), Note(G4), Note(E4)])
-Track(piano, Transpose(Variable(m1), +5d))
+t1 = 60:1/4 ++ 64:1/4
+t2 = t1 ++ 67:1/4
+t3 = t2 ++ 64:1/4
+t5 = t3 + 5d
+track piano t5
+
+# 입력: 공통 부분식 제거 (show tac-opt)
+m1 = C4 E4 G4 E4
+track piano = (m1 + 2d) (m1 + 2d)
+# 기대 출력
+t1 = 60:1/4 ++ 64:1/4
+t2 = t1 ++ 67:1/4
+t3 = t2 ++ 64:1/4
+t4 = t3 + 2d
+t6 = t4 ++ t4
+track piano t6
+
+# 입력: dead code 제거와 x * 1 (show tac-opt)
+m1 = C4 E4 G4 E4
+m2 = m1 * 3
+track piano = m1 * 1
+# 기대 출력
+t1 = 60:1/4 ++ 64:1/4
+t2 = t1 ++ 67:1/4
+t3 = t2 ++ 64:1/4
+track piano t3
 
 # 입력: 붙임줄 병합
 track piano = C4~ C4 E4:2
@@ -1322,7 +1412,7 @@ Zoom으로 10분이고 코드 설명은 GitHub 저장소 화면으로 한다. �
 | 1 ~ 2    | `--phase lex`                                                                                                            |
 | 2 ~ 4    | `--phase parse`. `m1+2d*2`와 `a b & c d`로 우선순위를 보인다                                                             |
 | 4 ~ 6    | `docs/errors.md`를 보인 뒤 오류 프로그램 3개                                                                             |
-| 6 ~ 8    | `--phase ir`. 한 줄을 설명하고, 트리에 없는 일(함수 인라이닝, 온음계 이조 계산, 정수 틱 변환, 붙임줄 병합)을 하나 말한다 |
+| 6 ~ 8    | `--phase ir`. 한 줄을 설명하고, 트리에 없는 일(함수 호출 펼치기, 온음계 이조 계산, 정수 틱 변환, 붙임줄 병합)을 하나 말한다 |
 | 8 ~ 9    | 현장에서 받은 테스트 실행                                                                                                |
 | 9 ~ 10   | 코드와 AI 사용에 대한 질문. 팀원마다 따로 답한다                                                                         |
 

@@ -1,0 +1,7 @@
+tempo 96
+def twice(p: Phrase): Phrase = p p
+m1 = C4 E4 G4:2
+m2 = m1 + 2d + 3d
+spare = m1 * 3
+track piano = twice(m1) m2 (m1 + 5d)
+track bass = C2:4~ C2:4 [C3 E3 G3]:4 (C3 + 2d) _:3

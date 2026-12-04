@@ -1,6 +1,5 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
-from enum import Enum, auto
 from fractions import Fraction
 from typing import assert_never
 
@@ -8,7 +7,8 @@ from clef import ast
 from clef.ast import Type
 from clef.check.calls import check_expansion
 from clef.check.recursion import report_recursion
-from clef.check.types import Header, Operator, accepts, result_type
+from clef.check.symbols import Symbol, SymbolKind, SymbolTable
+from clef.check.types import Header, Operator, accepts, type_of
 from clef.common.span import Span
 from clef.diagnostics import Code, DiagnosticBag
 from clef.music.instruments import Instrument
@@ -18,32 +18,6 @@ from clef.music.pitch import Key
 MIN_TEMPO = 4
 MAX_TEMPO = 1000
 MAX_SUGGESTION_DISTANCE = 2
-
-
-class SymbolKind(Enum):
-    """전역 이름의 종류
-
-    Example:
-        m1 = C4 -> VARIABLE, def f(...) -> FUNCTION
-    """
-
-    VARIABLE = auto()
-    FUNCTION = auto()
-
-
-@dataclass(slots=True)
-class Symbol:
-    """symbol table의 한 칸. type_은 변수의 타입이나 함수의 반환 타입
-
-    Example:
-        def f(p: Phrase): Note = ... -> Symbol(FUNCTION, Type.NOTE, span, (p,))
-    """
-
-    kind: SymbolKind
-    type_: Type
-    span: Span
-    parameters: tuple[ast.Parameter, ...] = ()
-    used: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,7 +94,7 @@ class Checker:
 
     program: ast.Program
     diagnostics: DiagnosticBag
-    _globals: dict[str, Symbol] = field(default_factory=dict, init=False)
+    _table: SymbolTable = field(default_factory=SymbolTable, init=False)
     _functions: dict[str, ast.Definition] = field(default_factory=dict, init=False)
     _bindings: list[str] = field(default_factory=list, init=False)
 
@@ -136,14 +110,15 @@ class Checker:
         for statement in self.program.statements:
             match statement:
                 case ast.Assign(name=name, expression=expression):
-                    found = self._type_of(expression, {})
+                    found = self._expression_type(expression)
                     roots.append(expression)
                     # E103으로 보고한 중복 정의는 symbol table에 다시 넣지 않음. 첫 정의가 살아
                     # 있어야 하니까.
                     # in 대신 is로 보는 이유: AST의 ==는 span을 비교하지 않아서, in을 쓰면 글자가
                     # 똑같은 첫 번째 줄까지 중복으로 잡혀 버림
                     if not any(statement is duplicate for duplicate in duplicates):
-                        self._globals[name] = Symbol(SymbolKind.VARIABLE, found, statement.span)
+                        symbol = Symbol(SymbolKind.VARIABLE, found, statement.span)
+                        self._table.add_entry(name, symbol)
                         self._bindings.append(f"{name} : {found}")
                 case ast.Definition():
                     self._definition(statement)
@@ -158,7 +133,7 @@ class Checker:
         if not report_recursion(self._functions, self.diagnostics):
             check_expansion(self._functions, roots, self.diagnostics)
         # used는 _variable과 _call이 이름을 찾을 때마다 켜 둔 것. 끝까지 꺼져 있으면 W601
-        for name, symbol in self._globals.items():
+        for name, symbol in self._table.entries():
             if not symbol.used:
                 message = f"'{name}' is defined but never used"
                 self.diagnostics.report(Code.W601, symbol.span, message)
@@ -241,9 +216,10 @@ class Checker:
             # 함수만 여기서 미리 등록함. 변수는 check()의 loop에서 타입을 구한 다음에 등록
             if isinstance(statement, ast.Definition):
                 self._functions[statement.name] = statement
-                self._globals[statement.name] = Symbol(
+                symbol = Symbol(
                     SymbolKind.FUNCTION, statement.return_type, span, statement.parameters
                 )
+                self._table.add_entry(statement.name, symbol)
         return duplicates
 
     def _definition(self, definition: ast.Definition) -> None:
@@ -252,15 +228,16 @@ class Checker:
         Example:
             def f(p: Phrase): Note = p -> E204
         """
-        parameters: dict[str, Type] = {}
+        # 함수 하나가 scope 하나. parameter를 새 scope에 넣고 본문을 검사한 뒤 scope를 닫음.
+        # 본문에서는 전역 이름도 보이지만 lookup이 안쪽부터 찾으니까 이름이 같으면 parameter가 먼저
+        self._table.enter_scope()
         for parameter in definition.parameters:
-            if parameter.name in parameters:
+            symbol = Symbol(SymbolKind.VARIABLE, parameter.type_, parameter.span)
+            if not self._table.add_entry(parameter.name, symbol):
                 message = f"'{parameter.name}' is already defined at line {parameter.span.line}"
                 self.diagnostics.report(Code.E103, parameter.span, message)
-            parameters[parameter.name] = parameter.type_
-        # 본문은 parameter를 local scope로 주고 검사함. 전역 이름도 보이지만 이름이 같으면
-        # parameter가 먼저
-        found = self._type_of(definition.body, parameters)
+        found = self._expression_type(definition.body)
+        self._table.exit_scope()
         if not accepts(definition.return_type, found):
             message = (
                 f"function '{definition.name}' returns {definition.return_type}, "
@@ -284,13 +261,13 @@ class Checker:
                 f"unknown instrument '{track.instrument}'",
                 did_you_mean(track.instrument, names),
             )
-        found = self._type_of(track.expression, {})
+        found = self._expression_type(track.expression)
         if not accepts(Type.PHRASE, found):
             message = f"track must be Note or Phrase, found {found}"
             self.diagnostics.report(Code.E201, track.expression.span, message)
         self._bindings.append(f"track {track.instrument} : {found}")
 
-    def _type_of(self, expression: ast.Expression, parameters: dict[str, Type]) -> Type:
+    def _expression_type(self, expression: ast.Expression) -> Type:
         """식의 타입. 오류를 보고한 식은 Type.ERROR라서 같은 원인이 이어지지 않음
 
         Example:
@@ -309,29 +286,29 @@ class Checker:
             case ast.IntervalLiteral():
                 return Type.INTERVAL
             case ast.Variable():
-                return self._variable(expression, parameters)
+                return self._variable(expression)
             case ast.Call():
-                return self._call(expression, parameters)
+                return self._call(expression)
             case ast.Sequence(items=items):
                 for item in items:
-                    self._require_phrase(item, parameters, "sequence items must be Note or Phrase")
+                    self._require_phrase(item, "sequence items must be Note or Phrase")
                 return Type.PHRASE
             case ast.Group(body=body):
-                self._require_phrase(body, parameters, "group body must be Note or Phrase")
+                self._require_phrase(body, "group body must be Note or Phrase")
                 return Type.PHRASE
             case ast.Parallel(left=left, right=right):
-                types = (self._type_of(left, parameters), self._type_of(right, parameters))
+                types = (self._expression_type(left), self._expression_type(right))
                 hint = "expected Note or Phrase on both sides"
                 return self._operator(Operator.PARALLEL, "&", expression.operator_span, types, hint)
             case ast.Transpose(operand=operand, sign=sign, amount=amount):
-                types = (self._type_of(operand, parameters), self._type_of(amount, parameters))
+                types = (self._expression_type(operand), self._expression_type(amount))
                 symbol = "+" if sign > 0 else "-"
                 hint = "expected (Note + Interval) or (Phrase + Interval)"
                 return self._operator(
                     Operator.TRANSPOSE, symbol, expression.operator_span, types, hint
                 )
             case ast.Repeat(operand=operand, count=count):
-                types = (self._type_of(operand, parameters), self._type_of(count, parameters))
+                types = (self._expression_type(operand), self._expression_type(count))
                 hint = "expected (Note * Int) or (Phrase * Int)"
                 return self._operator(Operator.REPEAT, "*", expression.operator_span, types, hint)
             case _:
@@ -345,22 +322,20 @@ class Checker:
         Example:
             C4 + C4 -> "operator '+' is not defined for (Note, Note)"
         """
-        found = result_type(operator, *types)
+        found = type_of(operator, *types)
         if found is None:
             message = f"operator '{symbol}' is not defined for ({types[0]}, {types[1]})"
             self.diagnostics.report(Code.E201, span, message, hint)
             return Type.ERROR
         return found
 
-    def _require_phrase(
-        self, expression: ast.Expression, parameters: dict[str, Type], rule: str
-    ) -> None:
+    def _require_phrase(self, expression: ast.Expression, rule: str) -> None:
         """Note나 Phrase가 아니면 E201
 
         Example:
             C4 2d -> "sequence items must be Note or Phrase, found Interval"
         """
-        found = self._type_of(expression, parameters)
+        found = self._expression_type(expression)
         if not accepts(Type.PHRASE, found):
             self.diagnostics.report(Code.E201, expression.span, f"{rule}, found {found}")
 
@@ -374,14 +349,17 @@ class Checker:
         self.diagnostics.report(Code.E101, span, f"undefined name '{name}'", hint)
         return Type.ERROR
 
-    def _variable(self, variable: ast.Variable, parameters: dict[str, Type]) -> Type:
-        """이름의 타입. parameter가 전역보다 먼저이고, 함수를 호출 없이 쓰면 E203"""
-        # scope는 두 겹뿐임: 함수의 parameter와 전역. 안쪽(parameter)부터 찾음
-        if variable.name in parameters:
-            return parameters[variable.name]
-        symbol = self._globals.get(variable.name)
+    def _variable(self, variable: ast.Variable) -> Type:
+        """이름의 타입. 없는 이름이면 E101, 함수를 호출 없이 쓰면 E203
+
+        Example:
+            m1 (m1 = C4 E4) -> Phrase, m2 -> E101
+        """
+        # lookup이 안쪽 scope(parameter)부터 찾고 없으면 전역을 봄
+        symbol = self._table.lookup(variable.name)
         if symbol is None:
-            return self._undefined(variable.name, variable.span, [*parameters, *self._globals])
+            names = [name for name, _ in self._table.entries()]
+            return self._undefined(variable.name, variable.span, names)
         symbol.used = True
         if symbol.kind is SymbolKind.FUNCTION:
             message = f"'{variable.name}' is a function and must be called"
@@ -389,19 +367,20 @@ class Checker:
             return Type.ERROR
         return symbol.type_
 
-    def _call(self, call: ast.Call, parameters: dict[str, Type]) -> Type:
+    def _call(self, call: ast.Call) -> Type:
         """호출의 타입. argument의 개수나 타입이 다르면 E203
 
         Example:
             def f(p: Phrase): Phrase = p, f(C4, C4) -> "'f' expects 1 argument, found 2"
         """
         # 함수를 못 찾더라도 인수 안의 오류는 보고해야 해서 인수부터 검사
-        arguments = [self._type_of(argument, parameters) for argument in call.arguments]
-        # parameter가 같은 이름의 함수를 가리고 있으면 그 이름은 함수가 아니라서 부를 수 없음
-        symbol = None if call.name in parameters else self._globals.get(call.name)
+        arguments = [self._expression_type(argument) for argument in call.arguments]
+        # parameter가 같은 이름의 함수를 가리고 있으면 lookup이 parameter를 돌려주는데,
+        # 그건 함수가 아니라서 부를 수 없음
+        symbol = self._table.lookup(call.name)
         if symbol is None or symbol.kind is not SymbolKind.FUNCTION:
             names = [
-                name for name, other in self._globals.items() if other.kind is SymbolKind.FUNCTION
+                name for name, other in self._table.entries() if other.kind is SymbolKind.FUNCTION
             ]
             return self._undefined(call.name, call.span, names)
         symbol.used = True

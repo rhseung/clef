@@ -1,4 +1,4 @@
-"""LALR state, table, diagram과 Clef program의 AST, HIR 보기. 시연용"""
+"""LALR state, table, diagram과 Clef program의 AST, TAC, HIR 보기. 시연용"""
 
 import argparse
 import html
@@ -6,17 +6,17 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from clef import ast
-from clef.check.checker import Checker, CheckResult
+from clef.check.checker import Checker
 from clef.common.span import SourceFile
 from clef.diagnostics import DiagnosticBag
-from clef.driver import evaluate_hir, optimize_ast, optimize_hir
+from clef.driver import Analyzed, generate_tac, optimize_hir, optimize_tac
 from clef.eval.evaluator import Evaluator
 from clef.grammar.grammar import EMPTY, Grammar, Production, augmented_grammar
 from clef.grammar.lalr import LALR
 from clef.lexer.lexer import lex
 from clef.parser.parser import grammar as clef_grammar
 from clef.parser.parser import parse_program
+from clef.tac.execute import execute
 
 PAGE = """<!doctype html>
 <meta charset="utf-8">
@@ -107,34 +107,44 @@ VIEWS: dict[str, Callable[[LALR], str]] = {
 }
 
 
-def format_ast(_checked: CheckResult, program: ast.Program) -> str:
+def format_ast(analyzed: Analyzed) -> str:
     """SPEC의 AST 표기
 
     Example:
         "Assign(m1, Note(C4))\\nTrack(piano, Variable(m1))"
     """
-    return program.describe()
+    return analyzed.program.describe()
 
 
-def format_optimized_ast(_checked: CheckResult, program: ast.Program) -> str:
-    """inlining과 folding을 거친 AST"""
-    return optimize_ast(program, optimize=True).describe()
+def format_tac(analyzed: Analyzed) -> str:
+    """AST에서 바로 만든 three-address code
+
+    Example:
+        "t1 = 60:1/4 ++ 64:1/4\\nm1 = t1\\ntrack piano m1"
+    """
+    return str(generate_tac(analyzed))
 
 
-def format_hir(checked: CheckResult, program: ast.Program) -> str:
-    """최적화한 AST를 평가한 HIR. tie와 쉼표가 그대로 있음"""
-    return str(evaluate_hir(checked, optimize_ast(program, optimize=True)))
+def format_optimized_tac(analyzed: Analyzed) -> str:
+    """algebraic, common subexpression, dead code를 거친 three-address code"""
+    return str(optimize_tac(generate_tac(analyzed), optimize=True))
 
 
-def format_optimized_hir(checked: CheckResult, program: ast.Program) -> str:
+def format_hir(analyzed: Analyzed) -> str:
+    """최적화한 TAC를 실행한 HIR. tie와 쉼표가 그대로 있음"""
+    return str(execute(optimize_tac(generate_tac(analyzed), optimize=True)))
+
+
+def format_optimized_hir(analyzed: Analyzed) -> str:
     """tie와 쉼표를 합친 HIR"""
-    hir = evaluate_hir(checked, optimize_ast(program, optimize=True))
+    hir = execute(optimize_tac(generate_tac(analyzed), optimize=True))
     return str(optimize_hir(hir, optimize=True))
 
 
-CLEF_VIEWS: dict[str, Callable[[CheckResult, ast.Program], str]] = {
+CLEF_VIEWS: dict[str, Callable[[Analyzed], str]] = {
     "ast": format_ast,
-    "ast-opt": format_optimized_ast,
+    "tac": format_tac,
+    "tac-opt": format_optimized_tac,
     "hir": format_hir,
     "hir-opt": format_optimized_hir,
 }
@@ -153,7 +163,7 @@ def format_clef(view: str, source: SourceFile) -> str:
         if not diagnostics.has_errors:
             Evaluator(checked.header, checked.functions, diagnostics).evaluate(program)
         if not diagnostics.has_errors:
-            return CLEF_VIEWS[view](checked, program)
+            return CLEF_VIEWS[view](Analyzed(program, checked))
     raise ValueError(str(next(iter(diagnostics))))
 
 

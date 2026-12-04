@@ -1,5 +1,5 @@
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from fractions import Fraction
 from typing import assert_never
 
@@ -8,11 +8,11 @@ from clef.check.types import Header
 from clef.common.span import Span
 from clef.diagnostics import Code, DiagnosticBag
 from clef.eval.hir import (
-    Event,
     HirProgram,
     HirTrack,
     IntervalValue,
     NoteEvent,
+    OutOfScaleError,
     Phrase,
     RestEvent,
     Value,
@@ -58,11 +58,6 @@ def format_length(length: Fraction, time_denominator: int) -> str:
     if count.denominator == 1:
         return f"{count}/{time_denominator}"
     return str(length)
-
-
-def _shifted(events: Sequence[Event], offset: Fraction) -> list[Event]:
-    """start를 offset만큼 민 event"""
-    return [replace(event, start=event.start + offset) for event in events]
 
 
 @dataclass(eq=False)
@@ -241,7 +236,8 @@ class Evaluator:
         Example:
             | C4 E4 G4 | (4/4) -> E301 (missing 1/4)
         """
-        events: list[Event] = []
+        phrases: list[Phrase] = []
+        count = 0
         # offset은 지금까지 이어 붙인 길이 = 다음 item이 시작할 시각. last_bar는 직전 마디선의
         # 시각
         offset = last_bar = Fraction(0)
@@ -255,11 +251,11 @@ class Evaluator:
                 last_bar = offset
                 continue
             phrase = self._phrase(item, local, in_group=in_group)
-            self._limit(len(events) + len(phrase.events), sequence.span)
-            # item의 event는 0에서 시작하니까 offset만큼 밀어서 붙임
-            events.extend(_shifted(phrase.events, offset))
+            count += len(phrase.events)
+            self._limit(count, sequence.span)
+            phrases.append(phrase)
             offset += phrase.length
-        return Phrase(tuple(events), offset)
+        return Phrase.join(phrases)
 
     def _bar_error(self, span: Span, length: Fraction) -> None:
         """Example:
@@ -295,11 +291,7 @@ class Evaluator:
                 "the shorter one is padded with a rest"
             )
             self.diagnostics.report(Code.W603, parallel.operator_span, message)
-        # 둘 다 0에서 시작하니까 밀 필요 없이 합치기만 함. sorted는 stable이라 같은 시각이면 왼쪽
-        # 것이 먼저.
-        # 짧은 쪽에 쉼표 event를 따로 넣지는 않고 전체 길이만 긴 쪽에 맞춤
-        events = sorted((*left.events, *right.events), key=lambda event: event.start)
-        return Phrase(tuple(events), max(left.length, right.length))
+        return left.parallel(right)
 
     def _transpose(self, node: ast.Transpose, local: Environment, *, in_group: bool) -> Phrase:
         """음마다 pitch를 옮김. d는 key의 scale을 따르고 scale 밖의 음이면 E307
@@ -312,29 +304,12 @@ class Evaluator:
         assert isinstance(amount, IntervalValue)
         # "- 2d"는 sign이 -1이라 steps가 -2
         steps = node.sign * amount.size
-        key = self.header.key
-
-        def move(event: Event) -> Event:
-            """event 하나를 옮김. 쉼표는 그대로"""
-            match event:
-                case RestEvent():
-                    return event
-                case NoteEvent(pitch=pitch):
-                    # st는 반음 단위라 MIDI 번호에 그냥 더하면 됨. d는 scale 위에서 몇 칸인지라
-                    # key가 필요하고, scale에 없는 음(C major의 C#)은 몇 번째 음인지 정할 수
-                    # 없어서 E307
-                    if amount.unit is IntervalUnit.SEMITONE:
-                        return replace(event, pitch=pitch + steps)
-                    shifted = key.shift(pitch, steps)
-                    if shifted is None:
-                        message = f"pitch {pitch_name(pitch)} is not in the {key} scale"
-                        hint = f"use {steps:+d}{IntervalUnit.SEMITONE} instead"
-                        raise self._abort(Code.E307, node.operator_span, message, hint)
-                    return replace(event, pitch=shifted)
-                case _:
-                    assert_never(event)
-
-        return Phrase(tuple(map(move, phrase.events)), phrase.length)
+        try:
+            return phrase.transposed(steps, amount.unit, self.header.key)
+        except OutOfScaleError as error:
+            message = f"pitch {pitch_name(error.pitch)} is not in the {self.header.key} scale"
+            hint = f"use {steps:+d}{IntervalUnit.SEMITONE} instead"
+            raise self._abort(Code.E307, node.operator_span, message, hint) from error
 
     def _repeat(self, node: ast.Repeat, local: Environment, *, in_group: bool) -> Phrase:
         """phrase를 count번 이어 붙임. count가 1보다 작으면 E402
@@ -350,13 +325,7 @@ class Evaluator:
             raise self._abort(Code.E402, node.count.span, message)
         # 실제로 복사하기 전에 개수부터 계산해서 한도를 넘으면 바로 멈춤
         self._limit(len(phrase.events) * count, node.span)
-        events: list[Event] = []
-        # event가 없는 phrase는 붙일 것이 없는데 count가 10억이면 빈 loop만 10억 번 돎. 그래서
-        # 건너뛰고 길이만 곱함
-        if phrase.events:
-            for index in range(count):
-                events.extend(_shifted(phrase.events, phrase.length * index))
-        return Phrase(tuple(events), phrase.length * count)
+        return phrase.repeated(count)
 
     def _group(self, node: ast.Group, local: Environment, *, in_group: bool) -> Phrase:
         """본문을 전체 길이에 맞게 늘이거나 줄임. 안에 마디선이 있으면 E306
@@ -375,24 +344,14 @@ class Evaluator:
             pending.extend(reversed(inner.children()))
 
         phrase = self._phrase(node.body, local, in_group=True)
-        target = node.length * self.header.unit
-        # 본문 길이가 0이면 나눌 수 없음. 소리 없이 길이만 차지
-        if not phrase.length:
-            return Phrase((), target)
-        # 예: [C4 D4 E4]:1, unit 1/4 -> 본문 3/4를 1/4에 맞추니까 ratio가 1/3. 시작 시각과 길이에
-        # 똑같이 곱함
-        ratio = target / phrase.length
-        events = tuple(
-            replace(event, start=event.start * ratio, duration=event.duration * ratio)
-            for event in phrase.events
-        )
+        fitted = phrase.fitted(node.length * self.header.unit)
         # tick 검사는 가장 바깥 group에서만. 안쪽 group의 중간 값은 tick에 안 맞아도 최종 값만
         # 맞으면 됨
         if not in_group:
-            for event in events:
+            for event in fitted.events:
                 self._require_ticks(event.duration, node.span)
                 self._require_ticks(event.start, node.span)
-        return Phrase(events, target)
+        return fitted
 
     def _track(self, track: ast.TrackStatement, index: int) -> HirTrack | None:
         """track의 event. 오류가 있으면 None

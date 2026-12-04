@@ -6,16 +6,23 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from clef import ast
 from clef.check.checker import Checker
 from clef.common.span import SourceFile, Span
 from clef.diagnostics import DiagnosticBag
-from clef.driver import Phase, build_pipeline, evaluate_hir, optimize_ast, optimize_hir
+from clef.driver import (
+    Analyzed,
+    Phase,
+    build_pipeline,
+    generate_tac,
+    optimize_hir,
+    optimize_tac,
+)
 from clef.eval.hir import Event, NoteEvent, RestEvent
 from clef.lexer.lexer import lex
 from clef.opt.hir import merge_rests
-from clef.opt.passes import map_children, run_passes
+from clef.opt.passes import run_passes
 from clef.parser.parser import parse_program
+from clef.tac.execute import execute
 
 ROOT = Path(__file__).parents[2]
 SPAN = Span(1, 1, 2)
@@ -37,10 +44,13 @@ def run_stage(
     program = parse_program(lex(source, silent), silent)
     assert program is not None
     checked = Checker(program, silent).check()
-    optimized = optimize_ast(program, optimize=optimize)
-    if stage == "ast-opt":
-        return f"{optimized.describe()}\n"
-    hir = evaluate_hir(checked, optimized)
+    tac = generate_tac(Analyzed(program, checked))
+    if stage == "tac":
+        return f"{tac}\n"
+    tac = optimize_tac(tac, optimize=optimize)
+    if stage == "tac-opt":
+        return f"{tac}\n"
+    hir = execute(tac)
     if stage == "hir-opt":
         hir = optimize_hir(hir, optimize=optimize)
     return f"{hir}\n"
@@ -136,41 +146,6 @@ def test_run_passes_applies_passes_in_order() -> None:
 
 def test_run_passes_runs_only_mandatory_passes_at_o0() -> None:
     assert run_passes([Double(), AddOne(), Double()], 5, optimize=False) == 6
-
-
-def expr(text: str) -> ast.Expression:
-    bag = DiagnosticBag()
-    program = parse_program(lex(SourceFile("t.clef", f"x = {text}"), bag), bag)
-    assert program is not None
-    statement = program.statements[0]
-    assert isinstance(statement, ast.Assign)
-    return statement.expression
-
-
-@pytest.mark.parametrize("source", ["C4", "_:2", "3", "2d", "m", "|"])
-def test_map_children_returns_leaves_as_they_are(source: str) -> None:
-    leaf = expr(source)
-    assert map_children(leaf, lambda _: expr("G4")) is leaf
-
-
-@pytest.mark.parametrize(
-    ("source", "expected"),
-    [
-        ("f(a, b)", "f(G4, G4)"),
-        ("a b c", "G4 G4 G4"),
-        ("a & b", "G4 & G4"),
-        ("a*n", "G4 * G4"),
-        ("[a b]:2", "[G4]:2"),
-    ],
-)
-def test_map_children_rebuilds_each_kind_of_node(source: str, expected: str) -> None:
-    assert str(map_children(expr(source), lambda _: expr("G4"))) == expected
-
-
-def test_map_children_recomputes_size_and_depth() -> None:
-    pair = expr("G4 G4")
-    result = map_children(expr("a b c"), lambda _: pair)
-    assert (result.size, result.depth) == (1 + 3 * pair.size, pair.depth + 1)
 
 
 # 검증 벡터: -O0과 기본 옵션의 LIR과 진단이 같아야 하는 프로그램

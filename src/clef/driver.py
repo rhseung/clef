@@ -14,11 +14,15 @@ from clef.format.parse import format_parse_tree
 from clef.lexer.lexer import lex
 from clef.lexer.token import Token
 from clef.lower import LirProgram, lower
-from clef.opt.fold import FoldTranspose
+from clef.opt.algebraic import Algebraic
+from clef.opt.dag import CommonSubexpression
 from clef.opt.hir import MergeRests, MergeTies
-from clef.opt.inline import Inline
+from clef.opt.liveness import DeadCode
 from clef.opt.passes import run_passes
 from clef.parser.parser import parse_program, parse_tree
+from clef.tac.code import TacProgram
+from clef.tac.execute import execute
+from clef.tac.generator import Generator
 
 
 class Phase(StrEnum):
@@ -136,24 +140,26 @@ def _format_analyzed(analyzed: Analyzed) -> str:
     return _block("\n".join(analyzed.checked.bindings))
 
 
-def optimize_ast(program: ast.Program, *, optimize: bool) -> ast.Program:
-    """AST 최적화. inlining 다음에 transpose folding
+def generate_tac(analyzed: Analyzed) -> TacProgram:
+    """AST에서 three-address code. 호출은 펼치고 마디선은 버림
 
     Example:
-        twice(m1 + 2d + 3d) -> (m1 + 5d) (m1 + 5d)
+        track piano = (m1 + 2d) * 2 -> t1 = m1 + 2d, t2 = t1 * 2, track piano t2
     """
-    return run_passes([Inline(), FoldTranspose()], program, optimize=optimize)
+    checked = analyzed.checked
+    return Generator(checked.header, checked.functions).generate(analyzed.program)
 
 
-def evaluate_hir(checked: CheckResult, program: ast.Program) -> HirProgram:
-    """최적화한 AST를 다시 평가한 HIR. 진단은 sema 단계가 원래 AST에서 이미 냄"""
-    # 사용자에게 보일 진단은 sema 단계가 원래 AST로 이미 다 냈음. 이 bag은 버리는 용도이고,
-    # 최적화한 AST에서 오류가 새로 나온다면 최적화가 뜻을 바꿨다는 것이라 우리 bug
-    rechecked = DiagnosticBag()
-    hir = Evaluator(checked.header, checked.functions, rechecked).evaluate(program)
-    if rechecked.has_errors:
-        raise AssertionError("optimization introduced an error")
-    return hir
+def optimize_tac(tac: TacProgram, *, optimize: bool) -> TacProgram:
+    """TAC 최적화. algebraic transformation, common subexpression, dead code 순
+
+    Example:
+        t1 = m1 + 2d, t2 = t1 + 3d, track piano t2 -> t2 = m1 + 5d, track piano t2
+    """
+    # 순서에 이유가 있음. Algebraic이 식을 단순한 모양으로 바꿔 놓아야 DAG에서 같은 node로
+    # 잡히는 것이 늘고, 앞의 두 pass가 남긴 copy와 안 쓰는 temporary는 DeadCode가 마지막에 치움
+    passes = [Algebraic(), CommonSubexpression(), DeadCode()]
+    return run_passes(passes, tac, optimize=optimize)
 
 
 def optimize_hir(hir: HirProgram, *, optimize: bool) -> HirProgram:
@@ -178,11 +184,11 @@ def build_pipeline(*, optimize: bool) -> Pipeline[SourceFile, LirProgram]:
     """
 
     def to_lir(analyzed: Analyzed, _diagnostics: DiagnosticBag) -> LirProgram:
-        """AST 최적화, 평가, HIR 최적화, lowering"""
-        # ir 단계의 흐름: AST 최적화 -> 다시 평가해서 HIR -> HIR 최적화 -> tick으로 lowering
-        program = optimize_ast(analyzed.program, optimize=optimize)
-        hir = evaluate_hir(analyzed.checked, program)
-        return lower(optimize_hir(hir, optimize=optimize))
+        """TAC 생성, TAC 최적화, 실행, HIR 최적화, lowering"""
+        # ir 단계의 흐름: AST -> TAC -> 최적화한 TAC -> 실행해서 HIR(event) -> tick으로 lowering.
+        # 진단은 sema 단계가 이미 다 냈기 때문에 여기부터는 오류가 나올 일이 없음
+        tac = optimize_tac(generate_tac(analyzed), optimize=optimize)
+        return lower(optimize_hir(execute(tac), optimize=optimize))
 
     return (
         Pipeline[SourceFile, SourceFile]()

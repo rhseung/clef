@@ -7,12 +7,20 @@ from clef.check.checker import Checker
 from clef.check.types import Header
 from clef.common.span import SourceFile, Span
 from clef.diagnostics import DiagnosticBag
-from clef.driver import Phase, build_pipeline, evaluate_hir, optimize_ast, optimize_hir
+from clef.driver import (
+    Analyzed,
+    Phase,
+    build_pipeline,
+    generate_tac,
+    optimize_hir,
+    optimize_tac,
+)
 from clef.eval.evaluator import TICKS_PER_QUARTER
 from clef.eval.hir import HirProgram, HirTrack, NoteEvent, RestEvent
 from clef.lexer.lexer import lex
 from clef.lower import LirEvent, lower, ticks
 from clef.parser.parser import parse_program
+from clef.tac.execute import execute
 
 ROOT = Path(__file__).parents[2]
 SPAN = Span(1, 1, 2)
@@ -33,10 +41,13 @@ def run_stage(
     program = parse_program(lex(source, silent), silent)
     assert program is not None
     checked = Checker(program, silent).check()
-    optimized = optimize_ast(program, optimize=optimize)
-    if stage == "ast-opt":
-        return f"{optimized.describe()}\n"
-    hir = evaluate_hir(checked, optimized)
+    tac = generate_tac(Analyzed(program, checked))
+    if stage == "tac":
+        return f"{tac}\n"
+    tac = optimize_tac(tac, optimize=optimize)
+    if stage == "tac-opt":
+        return f"{tac}\n"
+    hir = execute(tac)
     if stage == "hir-opt":
         hir = optimize_hir(hir, optimize=optimize)
     return f"{hir}\n"
