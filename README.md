@@ -42,7 +42,7 @@ mise run setup
 uv run tools/show.py ast examples/program-p.clef
 uv run tools/show.py hir-opt examples/program-p.clef
 uv run tools/show.py table examples/grammars/else.txt
-uv run tools/show.py automaton examples/grammars/expr.txt > lalr.html
+uv run tools/show.py automaton examples/grammars/expr.txt
 ```
 
 | 첫 번째 인자 | 출력 |
@@ -54,7 +54,7 @@ uv run tools/show.py automaton examples/grammars/expr.txt > lalr.html
 | `hir-opt` | tie와 쉼표를 합친 HIR |
 | `states` | state별 item |
 | `table` | ACTION/GOTO table |
-| `automaton` | diagram과 table을 담은 HTML. 브라우저에서 열며 인터넷 연결이 필요합니다. |
+| `automaton` | diagram과 table을 담은 HTML. 터미널에서 실행하면 브라우저로 바로 열리고, `> lalr.html`처럼 출력을 돌리면 파일로 저장됩니다. 인터넷 연결이 필요합니다. |
 
 | `examples/grammars/` | conflict |
 | -------------------- | -------- |

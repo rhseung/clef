@@ -3,6 +3,8 @@
 import argparse
 import html
 import sys
+import tempfile
+import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 
@@ -91,7 +93,7 @@ def format_automaton(automaton: LALR) -> str:
     """grammar, diagram, table을 담은 HTML 한 장. Mermaid는 CDN에서 불러옴
 
     Example:
-        uv run tools/show.py automaton examples/grammars/expr.txt > lalr.html
+        uv run tools/show.py automaton examples/grammars/expr.txt
     """
     return PAGE.format(
         productions=html.escape(format_productions(automaton)),
@@ -188,7 +190,16 @@ def main() -> int:
     except (OSError, ValueError) as error:
         print(f"{args.file}: error: {error}", file=sys.stderr)
         return 2
-    print(VIEWS[args.view](LALR.of(grammar)))
+    output = VIEWS[args.view](LALR.of(grammar))
+    # 터미널에서 바로 돌리면 HTML을 읽을 일이 없으니 파일로 써서 브라우저로 연다.
+    # "> lalr.html"처럼 출력을 돌린 경우에는 예전처럼 그대로 내보낸다.
+    if args.view == "automaton" and sys.stdout.isatty():
+        page = Path(tempfile.gettempdir()) / "clef-automaton.html"
+        page.write_text(output, encoding="utf-8")
+        webbrowser.open(page.as_uri())
+        print(page)
+    else:
+        print(output)
     return 0
 
 
