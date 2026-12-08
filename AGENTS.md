@@ -10,6 +10,7 @@ mise run check     # ruff, pyrefly
 mise run dead      # vulture
 ./run.sh --phase lex examples/canon.clef
 uv run tools/show.py table examples/grammars/else.txt   # 시연용
+uv run tools/play.py examples/canon.clef                # 시연용. MIDI로 재생
 ```
 
 언어와 각 단계의 입출력은 `docs/SPEC.md`가 정한다.

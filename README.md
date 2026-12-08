@@ -43,6 +43,8 @@ uv run tools/show.py ast examples/program-p.clef
 uv run tools/show.py hir-opt examples/program-p.clef
 uv run tools/show.py table examples/grammars/else.txt
 uv run tools/show.py automaton examples/grammars/expr.txt
+uv run tools/play.py examples/canon.clef              # LIR을 MIDI로 바꿔 재생
+uv run tools/play.py examples/canon.clef -o canon.mid # 재생하지 않고 저장
 ```
 
 | 첫 번째 인자 | 출력 |
