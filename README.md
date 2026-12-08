@@ -75,3 +75,26 @@ grammar 파일에는 한 줄에 production을 하나씩 적습니다(`E -> E + T
 ./run.sh --phase ir examples/demo/ir/medium.clef
 ./run.sh --phase sema examples/demo/sema/error.clef
 ```
+
+| `examples/` | 내용 |
+| ----------- | ---- |
+| `program-p.clef` | 짧은 예제 |
+| `optimize.clef` | 최적화가 바꾸는 것을 보는 예제. `tac`과 `tac-opt`의 출력을 비교합니다. |
+| `canon.clef` | 파헬벨의 카논을 단순화한 것 |
+| `pachelbel.clef` | 파헬벨의 카논. 첼로와 바이올린 셋 |
+
+```sh
+uv run tools/show.py tac examples/optimize.clef
+uv run tools/show.py tac-opt examples/optimize.clef
+uv run tools/play.py examples/pachelbel.clef
+```
+
+## 개발
+
+```sh
+mise run test    # pytest
+mise run check   # ruff, pyrefly
+mise run dead    # vulture
+```
+
+언어와 각 단계의 입출력은 [docs/SPEC.md](docs/SPEC.md)에 있습니다.
