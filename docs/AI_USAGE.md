@@ -31,4 +31,4 @@ We did not write the test code ourselves; the AI (Claude) wrote and ran all of i
 
 ## Two files you can explain line by line. I may pick one of them
 
-Well, any of them is fine, haha. I am especially confident about the lexer side...
+- `src/clef/check/symbols.py`
