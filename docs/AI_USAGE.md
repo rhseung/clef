@@ -6,7 +6,7 @@ We used Anthropic's Claude.
 
 It assisted us in making the plan and in working out how to fill in this project. We left everything related to testing to it. It also helped with things like what kind of vibe the code should have when turning the lectures and notes into code. It is hard to work while watching the ppt lectures in real time, so we made summary notes, which doubled as exam study, and worked from those.
 
-We also asked it for help with the stages after semantic analysis: TAC generation and optimization, evaluation into the high-level IR, HIR optimization, and the lowering to the low-level IR. It drafted the pass scaffolding and the boilerplate for the optimization rules, and wrote the checks that compare the two paths into the HIR (evaluating the AST directly versus executing the TAC) to confirm they agree. The semantics of each stage still came from `SPEC.md`; we reviewed and rewrote what it produced.
+We also asked it for help from semantic analysis onward. It drafted parts of the semantic analysis, and of the stages after it: TAC generation and optimization, evaluation into the high-level IR, HIR optimization, and the lowering to the low-level IR. It drafted the pass scaffolding and the boilerplate for the optimization rules, and wrote the checks that compare the two paths into the HIR (evaluating the AST directly versus executing the TAC) to confirm they agree. The semantics of each stage still came from `SPEC.md`; we reviewed and rewrote what it produced.
 
 ## One example where the AI was helpful
 
