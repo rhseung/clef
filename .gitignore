@@ -20,3 +20,5 @@ dist/
 
 docs/PLAN.md
 docs/HANDOFF.md
+
+node_modules/
