@@ -25,7 +25,7 @@ def execute(tac: TacProgram) -> HirProgram:
     for instruction in tac.code:
         left = value_of(instruction.left)
         right = value_of(instruction.right)
-        # 타입은 의미 분석이 확인했음. 아래 assert는 pyrefly에게 타입을 알려 주는 용도
+        # 타입은 의미 분석이 확인했음. 아래 assert는 pyrefly(type checker)에게 타입을 알려 주는 용도
         match instruction.operation:
             case Operation.COPY:
                 assert left is not None

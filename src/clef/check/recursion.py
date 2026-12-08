@@ -35,7 +35,7 @@ def report_recursion(functions: Mapping[str, ast.Definition], diagnostics: Diagn
             continue
 
         # 재귀 함수로 짜면 편한데, 함수 수천 개가 줄줄이 이어진 입력에서는 Python 재귀 한도에
-        # 걸려서 죽음. 그래서 호출 stack을 직접 들고 다님.
+        # 걸려서 죽기 때문에 호출 stack을 직접 들고 다님.
         # path는 root부터 지금 함수까지의 이름이고, unvisited[i]는 path[i]의 본문에서 아직 안 본
         # 호출들. iterator라서 next로 하나씩 꺼내면 어디까지 봤는지가 저절로 기억됨
         state[root] = Visit.ACTIVE
@@ -44,8 +44,8 @@ def report_recursion(functions: Mapping[str, ast.Definition], diagnostics: Diagn
 
         while unvisited:
             call = next(unvisited[-1], None)
-            # 이 함수의 호출을 다 봤으면 DONE으로 바꾸고 한 칸 돌아감 (재귀 함수였다면 return하는
-            # 자리)
+            # 이 함수의 호출을 다 봤으면 DONE으로 바꾸고 한 칸 돌아감
+            # (재귀 함수였다면 return하는 자리)
             if call is None:
                 state[path.pop()] = Visit.DONE
                 unvisited.pop()

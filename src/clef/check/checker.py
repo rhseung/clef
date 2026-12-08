@@ -112,8 +112,8 @@ class Checker:
                 case ast.Assign(name=name, expression=expression):
                     found = self._expression_type(expression)
                     roots.append(expression)
-                    # E103으로 보고한 중복 정의는 symbol table에 다시 넣지 않음. 첫 정의가 살아
-                    # 있어야 하니까.
+                    # 처음 정의한 것이 살아있어야 하므로 E103으로 보고한 중복 정의는
+                    # symbol table에 다시 넣지 않음
                     # in 대신 is로 보는 이유: AST의 ==는 span을 비교하지 않아서, in을 쓰면 글자가
                     # 똑같은 첫 번째 줄까지 중복으로 잡혀 버림
                     if not any(statement is duplicate for duplicate in duplicates):
@@ -345,7 +345,7 @@ class Checker:
         Example:
             track piano = m2 -> "undefined name 'm2' (did you mean 'm1'?)"
         """
-        hint = did_you_mean(name, candidates)
+        hint = did_you_mean(name, candidates)  # DX 개선용
         self.diagnostics.report(Code.E101, span, f"undefined name '{name}'", hint)
         return Type.ERROR
 

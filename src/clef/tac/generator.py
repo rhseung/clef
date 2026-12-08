@@ -33,7 +33,6 @@ class Generator:
         Example:
             m1 = C4 E4 -> t1 = 60:1/4 ++ 64:1/4, m1 = t1
         """
-        # 사용자가 변수 이름을 t1이라고 지었을 수도 있어서, new_temp가 피해 갈 이름을 모아 둠
         self._taken = {
             statement.name for statement in program.statements if isinstance(statement, ast.Assign)
         }

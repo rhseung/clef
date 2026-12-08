@@ -41,7 +41,7 @@ class SymbolTable:
         table.add_entry("m1", symbol), table.lookup("m1") -> symbol
     """
 
-    # 표 하나는 dict(hash table)라서 이름으로 바로 찾음. Clef는 scope가 전역과 함수 둘뿐이라
+    # 표 하나는 dict(hash table)라서 이름으로 바로 찾음. Clef의 경우 scope가 전역과 함수 둘뿐이라
     # stack 높이는 1 아니면 2
     _scopes: list[dict[str, Symbol]] = field(
         default_factory=lambda: [dict[str, Symbol]()], init=False
