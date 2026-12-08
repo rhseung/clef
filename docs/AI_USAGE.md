@@ -32,3 +32,4 @@ We did not write the test code ourselves; the AI (Claude) wrote and ran all of i
 ## Two files you can explain line by line. I may pick one of them
 
 - `src/clef/check/symbols.py`
+- any of `lexer/`, `grammar/`, `parser/`, `automata/`
